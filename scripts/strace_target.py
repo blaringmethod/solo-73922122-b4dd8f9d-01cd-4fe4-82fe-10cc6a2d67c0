@@ -95,8 +95,9 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.mode in ("fixed", "both"):
             stage("hotfix-apply-dir-watch")
-            rec = hpm.apply("dir-watch", operator="strace-demo", reason="strace 观察热修")
-            print(f"HOTFIX generation={rec.generation} strategy={rec.strategy} "
+            outcome = hpm.apply("dir-watch", operator="strace-demo", reason="strace 观察热修")
+            rec = outcome.record
+            print(f"HOTFIX generation={rec.generation} strategy={outcome.active_mode} "
                   f"watermark={rec.watermark_seq}", flush=True)
             wait_for(lambda: store.find_report(r2.seq) is not None, 3.0)
             print(f"RESULT reconcile-recovered-2={store.find_report(r2.seq) is not None}", flush=True)

@@ -221,6 +221,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "watcher_mode": settings.watcher_mode,
                 "poll_interval_ms": settings.poll_interval_ms,
                 "allow_admin_reset": settings.allow_admin_reset,
+                "inotify_wait_impl": settings.inotify_wait_impl,
             },
             "store": {
                 "reports": store.report_count,
@@ -233,22 +234,53 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/admin/hotfix", tags=["admin"])
     def admin_hotfix(body: HotfixRequest) -> dict[str, Any]:
-        """Apply the monitor hot-fix in the original running process."""
+        """Hot-switch the file monitor in the original running process.
+
+        The response always reports the mode that ACTUALLY keeps receiving
+        reports (``active_mode``).  When the requested strategy cannot start,
+        the previously working watcher is kept, the switch generation is left
+        unchanged, and ``degraded``/``degraded_reason`` explain why.
+        """
         try:
-            record = hotfix.apply(
+            outcome = hotfix.apply(
                 body.strategy,
                 operator=body.operator,
                 reason=body.reason,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail={"code": "bad_strategy", "message": str(exc)}) from None
+        if not outcome.ok:
+            raise HTTPException(
+                status_code=500,
+                detail={
+                    "code": "hotfix_failed",
+                    "requested_strategy": outcome.requested_strategy,
+                    "active_mode": outcome.active_mode,
+                    "message": outcome.reason,
+                },
+            )
+        if outcome.switched:
+            message = (
+                f"已在原进程完成热切换：监视策略 {outcome.record.previous_mode} -> "
+                f"{outcome.active_mode}（代次 {outcome.generation}），"
+                f"新监视器可继续收报；热修水位报告号 {outcome.record.watermark_seq}"
+            )
+        elif outcome.record is not None and outcome.record.outcome == "fallback-poll":
+            message = (
+                f"切换未生效：{outcome.requested_strategy} 暂不可用（{outcome.reason}）；"
+                f"无可用旧监视，已降级启用 poll 兜底继续收报（代次 {outcome.generation}）。"
+                f"故障解除后可重试。"
+            )
+        else:
+            message = (
+                f"切换未生效：{outcome.requested_strategy} 暂不可用（{outcome.reason}）；"
+                f"已保留原 {outcome.active_mode} 监视继续收报，切换代次不变 "
+                f"（{outcome.generation}）。故障解除后可重试。"
+            )
         return {
-            "ok": True,
-            "message": (
-                f"已在原进程完成热修：监视策略切换为 {record.strategy}；"
-                f"热修水位报告号 {record.watermark_seq}"
-            ),
-            "hotfix": record.to_api_dict(),
+            **outcome.to_api_dict(),
+            "message": message,
+            "hotfix": outcome.record.to_api_dict() if outcome.record else None,
             "watcher": hotfix.status()["active"],
             "supported_strategies": list(HOTFIX_STRATEGIES),
         }

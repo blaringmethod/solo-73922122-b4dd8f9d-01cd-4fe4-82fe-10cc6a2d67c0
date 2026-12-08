@@ -61,8 +61,11 @@ def test_legacy_watcher_misses_stop_after_replace_then_hotfix_recovers(tmp_path)
         assert bug_events, "legacy event log should record the inode-invalidation bug"
 
         # In-process hot fix to directory watch: reconcile recovers #2.
-        rec = hpm.apply("dir-watch", operator="test")
-        assert rec.strategy == "dir-watch" and rec.fallback_used is None
+        outcome = hpm.apply("dir-watch", operator="test")
+        assert outcome.switched and outcome.active_mode == "dir-watch" and not outcome.degraded
+        rec = outcome.record
+        assert rec is not None and rec.strategy == "dir-watch" and rec.fallback_used is None
+        assert rec.outcome == "applied" and rec.generation == 1
         assert wait_until(lambda: store.find_report(2) is not None, timeout=3)
         assert store.get_alert(2).status.value == "open"
 
@@ -133,9 +136,9 @@ def test_hotfix_swap_with_concurrent_single_report_is_lossless(tmp_path):
 
         t = threading.Thread(target=publish_late)
         t.start()
-        rec = hpm.apply("dir-watch", operator="race-test")
+        outcome = hpm.apply("dir-watch", operator="race-test")
         t.join()
-        assert rec.strategy == "dir-watch"
+        assert outcome.switched and outcome.active_mode == "dir-watch"
         assert wait_until(lambda: store.find_report(3) is not None, timeout=5)
         # #2 is recovered by the new watcher's reconcile at some point; the
         # hard guarantee under test is the in-flight #3.

@@ -1,0 +1,180 @@
+{
+  "workdir": "/workspace/artifacts/switch-faults/work",
+  "pid": 1494,
+  "fd_pressure": {
+    "dummy_fds": 1028,
+    "inotify_fd": 1031
+  },
+  "fault_A": {
+    "inotify_fd": 1031,
+    "setup_ok_so_api_would_say_success": true,
+    "thread_alive_after_first_wait": false,
+    "missed_seq": 2,
+    "loop_events": [
+      {
+        "decision": "loop exited: ValueError: filedescriptor out of range in select()",
+        "ts": "2026-12-08T23:52:37.817Z"
+      }
+    ]
+  },
+  "fix_A_detection": {
+    "ok": true,
+    "switched": false,
+    "degraded": true,
+    "requested_strategy": "dir-watch",
+    "active_mode": "poll",
+    "degraded_reason": "dir-watch setup failed: ValueError: filedescriptor out of range in select()",
+    "generation": 0
+  },
+  "fix_A_switch": {
+    "ok": true,
+    "switched": true,
+    "degraded": false,
+    "requested_strategy": "dir-watch",
+    "active_mode": "dir-watch",
+    "degraded_reason": null,
+    "generation": 1,
+    "dir_watch_inotify_fd": 1031,
+    "captured_seq": 4,
+    "source": "dir-inotify:IN_MOVED_TO"
+  },
+  "fault_B": {
+    "historical_attempts": 3,
+    "leaked_fds": [
+      3,
+      4,
+      5
+    ],
+    "inotify_before": [
+      1031
+    ],
+    "inotify_after": [
+      3,
+      4,
+      5,
+      1031
+    ]
+  },
+  "fix_B": {
+    "attempts": 20,
+    "generation_before": 2,
+    "generation_after": 2,
+    "inotify_fds_before": [],
+    "inotify_fds_after": [],
+    "new_inotify_fds": [],
+    "sample_degraded_response": {
+      "ok": true,
+      "switched": false,
+      "degraded": true,
+      "requested_strategy": "dir-watch",
+      "active_mode": "poll",
+      "degraded_reason": "dir-watch setup failed: InotifyError: [Errno 13] inotify_add_watch(PosixPath('/workspace/artifacts/switch-faults/work'), 0x3c8): Permission denied",
+      "generation": 2
+    },
+    "mid_fault_stop_seq": 5,
+    "mid_fault_captured_by_poll": true
+  },
+  "fix_B_retry": {
+    "ok": true,
+    "switched": true,
+    "degraded": false,
+    "requested_strategy": "dir-watch",
+    "active_mode": "dir-watch",
+    "degraded_reason": null,
+    "generation": 3,
+    "captured_seq": 6,
+    "source": "dir-inotify:IN_MOVED_TO"
+  },
+  "checks": [
+    {
+      "name": "根因复现：select() 在 fd>=1024 上抛 ValueError",
+      "ok": true,
+      "detail": "fd=1031 error='filedescriptor out of range in select()'"
+    },
+    {
+      "name": "修复点：同一 fd 上 poll() 等待正常",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "历史症状：setup 成功（旧接口据此报成功）但循环随即死亡",
+      "ok": true,
+      "detail": "setup_ok=True alive=False"
+    },
+    {
+      "name": "历史症状：停印报告 #2 漏报（旧监视线程已死）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "历史证据：事件日志含 select() 越界导致的循环退出",
+      "ok": true,
+      "detail": "events=[{'decision': 'loop exited: ValueError: filedescriptor out of range in select()', 'ts': '2026-12-08T23:52:37.817Z'}]"
+    },
+    {
+      "name": "坏等待路径的切换被拦截：switched=False 且降级说明原因",
+      "ok": true,
+      "detail": "reason='dir-watch setup failed: ValueError: filedescriptor out of range in select()'"
+    },
+    {
+      "name": "切换失败保留原 poll 监视、代次不变",
+      "ok": true,
+      "detail": "active=poll gen=0"
+    },
+    {
+      "name": "保留的 poll 监视继续收报（#3 可查）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fd>=1024 下切换成功：active_mode=dir-watch 且 inotify fd>=1024",
+      "ok": true,
+      "detail": "fd=1031 gen=1"
+    },
+    {
+      "name": "切换后停印报告 #4 被目录监视实时捕获",
+      "ok": true,
+      "detail": "source='dir-inotify:IN_MOVED_TO'"
+    },
+    {
+      "name": "对应停印告警已生成且为 open",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "历史症状：3 次失败切换泄漏 3 个 inotify 描述符（/proc 实测）",
+      "ok": true,
+      "detail": "leaked=[3, 4, 5]"
+    },
+    {
+      "name": "20 次切换全部降级：保留 poll、说明 EACCES 原因、代次不变",
+      "ok": true,
+      "detail": "gen 2 -> 2"
+    },
+    {
+      "name": "/proc 核对：进程内新增 inotify 描述符为 0 个",
+      "ok": true,
+      "detail": "new=[]"
+    },
+    {
+      "name": "故障期间 poll 仍按路径收报（#5 可查）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "故障解除后重试成功：active_mode=dir-watch，代次 +1",
+      "ok": true,
+      "detail": "gen=3"
+    },
+    {
+      "name": "恢复后停印报告 #6 经目录监视捕获且告警生成",
+      "ok": true,
+      "detail": "source='dir-inotify:IN_MOVED_TO'"
+    }
+  ],
+  "summary": {
+    "total": 17,
+    "passed": 17,
+    "failed": 0
+  }
+}

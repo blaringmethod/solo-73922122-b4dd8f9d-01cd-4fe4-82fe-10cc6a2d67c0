@@ -125,12 +125,14 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
         # 3) Hot-fix in the SAME process (the API endpoint calls the same manager).
-        rec = hpm.apply(
+        outcome = hpm.apply(
             "dir-watch",
             operator="local-sample-oncall",
             reason="本地样例：替换后停印漏报，热修目录监视",
         )
-        record("5-hotfix", f"已在原进程热修：generation={rec.generation} 策略={rec.strategy}；"
+        rec = outcome.record
+        assert rec is not None and outcome.switched, f"热切换未生效: {outcome.to_api_dict()}"
+        record("5-hotfix", f"已在原进程热修：generation={rec.generation} 策略={outcome.active_mode}；"
                           f"{rec.note}")
         recovered = wait_for(lambda: store.find_report(r2.seq) is not None, 3.0)
         record("6-reconcile",

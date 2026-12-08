@@ -13,6 +13,18 @@ The hot fix replaces the live watcher with :class:`DirectoryWatchWatcher`,
 which watches the **parent directory** for ``IN_MOVED_TO`` of the target name
 and performs an immediate reconcile on start (closing the swap gap).
 :class:`PollingWatcher` is a dependency-free fallback.
+
+Hot-switch hardening (second incident)
+--------------------------------------
+* ``Inotify.wait_readable`` uses ``select.poll()``: the historical
+  ``select.select()`` raises ``ValueError`` for fds >= 1024, which killed the
+  freshly swapped-in watcher loop *after* the switch API had already reported
+  success (next 停印 report missed).  ``DirectoryWatchWatcher.setup`` also
+  self-tests the wait path so any residual wait failure fails the switch
+  synchronously instead.
+* :meth:`BaseWatcher.run` calls ``teardown()`` on every exit path; a failed
+  ``setup()`` (e.g. directory not listable -> ``inotify_add_watch`` EACCES)
+  no longer leaks the inotify descriptor.
 """
 from __future__ import annotations
 
@@ -120,22 +132,27 @@ class BaseWatcher:
         return None
 
     def run(self, stop: threading.Event, ready: threading.Event) -> None:
+        # ``teardown()`` runs on EVERY exit path.  The pre-fix lifecycle
+        # returned early on a failed setup() without releasing the inotify
+        # descriptor, so each failed hot-switch attempt leaked one inotify fd
+        # (visible in /proc/<pid>/fd).
         try:
-            self.setup()
-        except Exception as exc:  # noqa: BLE001 - reported via handle.status
-            self.setup_error = f"{type(exc).__name__}: {exc}"
-            self.stats["errors"] += 1
-            self.stats["last_error"] = self.setup_error
-            self.log_event(decision=f"setup failed: {self.setup_error}")
+            try:
+                self.setup()
+            except Exception as exc:  # noqa: BLE001 - reported via handle.status
+                self.setup_error = f"{type(exc).__name__}: {exc}"
+                self.stats["errors"] += 1
+                self.stats["last_error"] = self.setup_error
+                self.log_event(decision=f"setup failed: {self.setup_error}")
+                ready.set()
+                return
             ready.set()
-            return
-        ready.set()
-        try:
-            self.loop(stop)
-        except Exception as exc:  # noqa: BLE001
-            self.stats["errors"] += 1
-            self.stats["last_error"] = f"{type(exc).__name__}: {exc}"
-            self.log_event(decision=f"loop exited: {self.stats['last_error']}")
+            try:
+                self.loop(stop)
+            except Exception as exc:  # noqa: BLE001
+                self.stats["errors"] += 1
+                self.stats["last_error"] = f"{type(exc).__name__}: {exc}"
+                self.log_event(decision=f"loop exited: {self.stats['last_error']}")
         finally:
             self.teardown()
 
@@ -156,18 +173,26 @@ class LegacyInodeWatcher(BaseWatcher):
     mode = "legacy"
     display_name = "legacy-inode-watch (BUG: pinned to first inode, no re-watch)"
 
-    def __init__(self, report_file: str | Path, store: ReportStore) -> None:
+    def __init__(self, report_file: str | Path, store: ReportStore, wait_impl: str = "poll") -> None:
         super().__init__(report_file, store)
+        self._wait_impl = wait_impl
         self._ino: Inotify | None = None
         self._wd_file: int | None = None
 
     def setup(self) -> None:
-        self._ino = Inotify()
-        # Watch the formal PATH.  inotify resolves it to the inode that exists
-        # right now; atomic replacement later changes the directory entry but
-        # not this watch.
-        mask = IN_MODIFY | IN_DELETE_SELF | IN_MOVE_SELF | IN_IGNORED
-        self._wd_file = self._ino.add_watch(self.path, mask)
+        self._ino = Inotify(wait_impl=self._wait_impl)
+        try:
+            # Watch the formal PATH.  inotify resolves it to the inode that
+            # exists right now; atomic replacement later changes the directory
+            # entry but not this watch.
+            mask = IN_MODIFY | IN_DELETE_SELF | IN_MOVE_SELF | IN_IGNORED
+            self._wd_file = self._ino.add_watch(self.path, mask)
+        except BaseException:
+            # Release the descriptor immediately if the watch cannot be
+            # installed (run()'s finally-teardown is the second safety net).
+            self._ino.close()
+            self._ino = None
+            raise
         self.log_event(
             decision=(
                 f"inotify_add_watch(path={self.path!s}, wd={self._wd_file}, "
@@ -227,8 +252,9 @@ class DirectoryWatchWatcher(BaseWatcher):
     mode = "dir-watch"
     display_name = "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)"
 
-    def __init__(self, report_file: str | Path, store: ReportStore) -> None:
+    def __init__(self, report_file: str | Path, store: ReportStore, wait_impl: str = "poll") -> None:
         super().__init__(report_file, store)
+        self._wait_impl = wait_impl
         self._ino: Inotify | None = None
         self._wd_dir: int | None = None
         self._dir = self.path.parent
@@ -238,16 +264,26 @@ class DirectoryWatchWatcher(BaseWatcher):
 
     def setup(self) -> None:
         self._dir.mkdir(parents=True, exist_ok=True)
-        self._ino = Inotify()
+        self._ino = Inotify(wait_impl=self._wait_impl)
         mask = (
             IN_CREATE | IN_MOVED_TO | IN_CLOSE_WRITE | IN_MOVED_FROM | IN_DELETE
         )
-        self._wd_dir = self._ino.add_watch(self._dir, mask)
+        try:
+            self._wd_dir = self._ino.add_watch(self._dir, mask)
+            # Fail the switch synchronously if this fd cannot be waited on
+            # (e.g. select()-based wait with fd >= 1024).  Without this the
+            # loop died one iteration AFTER the API had reported success.
+            self._ino.self_test()
+        except BaseException:
+            # Never leak the inotify descriptor on a failed setup.
+            self._ino.close()
+            self._ino = None
+            raise
         self.log_event(
             decision=(
                 f"inotify_add_watch(dir={self._dir!s}, wd={self._wd_dir}, "
                 f"mask={mask:#x} {mask_names(mask)}); following target "
-                f"name={self._target!r}"
+                f"name={self._target!r}; wait_impl={self._wait_impl} fd={self._ino.fd}"
             )
         )
         # Reconcile AFTER the directory watch is installed: any replacement
@@ -336,11 +372,17 @@ class PollingWatcher(BaseWatcher):
         return None
 
 
-def build_watcher(mode: str, report_file: str | Path, store: ReportStore, poll_interval_ms: int = 25) -> BaseWatcher:
+def build_watcher(
+    mode: str,
+    report_file: str | Path,
+    store: ReportStore,
+    poll_interval_ms: int = 25,
+    wait_impl: str = "poll",
+) -> BaseWatcher:
     if mode == "legacy":
-        return LegacyInodeWatcher(report_file, store)
+        return LegacyInodeWatcher(report_file, store, wait_impl=wait_impl)
     if mode == "dir-watch":
-        return DirectoryWatchWatcher(report_file, store)
+        return DirectoryWatchWatcher(report_file, store, wait_impl=wait_impl)
     if mode == "poll":
         return PollingWatcher(report_file, store, poll_interval_ms / 1000.0)
     raise ValueError(f"unknown watcher mode: {mode!r} (expected legacy|dir-watch|poll)")

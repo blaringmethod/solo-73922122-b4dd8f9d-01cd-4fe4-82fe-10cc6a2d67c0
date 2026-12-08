@@ -23,6 +23,8 @@ services:
       WATCHER_MODE: ${WATCHER_MODE:-legacy}
       POLL_INTERVAL_MS: "${POLL_INTERVAL_MS:-25}"
       ALLOW_ADMIN_RESET: "${ALLOW_ADMIN_RESET:-1}"
+      # inotify 等待实现：poll=修复版（默认）；select=仅供复现 fd>=1024 故障
+      INOTIFY_WAIT_IMPL: ${INOTIFY_WAIT_IMPL:-poll}
       API_PORT: "8000"
     volumes:
       # Bind mount so host-side sample/publisher scripts and the container

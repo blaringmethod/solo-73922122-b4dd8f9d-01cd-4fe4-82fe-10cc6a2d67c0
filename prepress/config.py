@@ -22,6 +22,12 @@ DEFAULT_REPORT_REL = Path("data") / "reports" / "current.json"
 #               used as a fallback when inotify is unavailable.
 VALID_MODES = ("legacy", "dir-watch", "poll")
 
+# inotify wait implementations (see prepress.inotify_ctypes.WAIT_IMPLS):
+#   poll   - fixed: works with any fd number, including >= 1024.
+#   select - historical defect (ValueError once the fd is >= 1024); kept only
+#            to reproduce the hot-switch incident in the local sample.
+VALID_WAIT_IMPLS = ("poll", "select")
+
 
 def _env_int(name: str, default: int) -> int:
     try:
@@ -44,6 +50,9 @@ class Settings:
     allow_admin_reset: bool = False
     # How long a watcher thread is allowed to drain during a hot swap.
     watcher_stop_timeout_s: float = 2.0
+    # inotify wait implementation for the watcher threads ("poll" is the fix;
+    # "select" only exists to reproduce the fd>=1024 hot-switch incident).
+    inotify_wait_impl: str = "poll"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -51,6 +60,9 @@ class Settings:
         mode = os.environ.get("WATCHER_MODE", "legacy").strip().lower()
         if mode not in VALID_MODES:
             mode = "legacy"
+        wait_impl = os.environ.get("INOTIFY_WAIT_IMPL", "poll").strip().lower()
+        if wait_impl not in VALID_WAIT_IMPLS:
+            wait_impl = "poll"
         return cls(
             report_file=report_file,
             watcher_mode=mode,
@@ -58,4 +70,5 @@ class Settings:
             host=os.environ.get("API_HOST", "0.0.0.0"),
             port=_env_int("API_PORT", 8000),
             allow_admin_reset=_env_bool("ALLOW_ADMIN_RESET", False),
+            inotify_wait_impl=wait_impl,
         )

@@ -1,9 +1,9 @@
 
-[1;36m==== 0. 等待 API 就绪：http://127.0.0.1:8012 ====[0m
+[1;36m==== 0. 等待 API 就绪：http://127.0.0.1:8001 ====[0m
 API ready
 
 [1;36m==== 1. 服务元信息与值班状态（初始 watcher 应为 legacy） ====[0m
-$ curl -sS http://127.0.0.1:8012/
+$ curl -sS http://127.0.0.1:8001/
 {
   "service": "prepress-duty-api",
   "version": "1.0.0",
@@ -20,11 +20,11 @@ $ curl -sS http://127.0.0.1:8012/
     "admin_audit": "GET /api/admin/audit",
     "docs": "/docs"
   },
-  "report_file": "/workspace/artifacts/demo-data/current.json",
+  "report_file": "/workspace/data/reports/current.json",
   "initial_watcher_mode": "legacy"
 }
 
-$ curl -sS http://127.0.0.1:8012/health
+$ curl -sS http://127.0.0.1:8001/health
 {
   "status": "ok",
   "service": "prepress-duty-api",
@@ -37,13 +37,14 @@ $ curl -sS http://127.0.0.1:8012/health
   "hotfix_generation": 0
 }
 
-$ curl -sS http://127.0.0.1:8012/api/admin/status
+$ curl -sS http://127.0.0.1:8001/api/admin/status
 {
   "settings": {
-    "report_file": "/workspace/artifacts/demo-data/current.json",
+    "report_file": "/workspace/data/reports/current.json",
     "watcher_mode": "legacy",
     "poll_interval_ms": 25,
-    "allow_admin_reset": true
+    "allow_admin_reset": true,
+    "inotify_wait_impl": "poll"
   },
   "store": {
     "reports": 1,
@@ -57,7 +58,7 @@ $ curl -sS http://127.0.0.1:8012/api/admin/status
       "mode": "legacy",
       "name": "legacy-inode-watch (BUG: pinned to first inode, no re-watch)",
       "setup_error": null,
-      "started_at": "2026-12-08T21:22:49.476Z",
+      "started_at": "2026-12-08T23:35:36.968Z",
       "stats": {
         "events": 0,
         "reads": 1,
@@ -67,12 +68,12 @@ $ curl -sS http://127.0.0.1:8012/api/admin/status
         "missing_file": 0,
         "last_error": null,
         "last_ingested_seq": 1,
-        "last_ingested_at_ns": 1796764969478195000
+        "last_ingested_at_ns": 1796772936969259000
       },
       "last_events": [
         {
-          "decision": "inotify_add_watch(path=/workspace/artifacts/demo-data/current.json, wd=1, mask=0x8c02 ['IN_MODIFY', 'IN_DELETE_SELF', 'IN_MOVE_SELF', 'IN_IGNORED']) on current inode",
-          "ts": "2026-12-08T21:22:49.477Z"
+          "decision": "inotify_add_watch(path=/workspace/data/reports/current.json, wd=1, mask=0x8c02 ['IN_MODIFY', 'IN_DELETE_SELF', 'IN_MOVE_SELF', 'IN_IGNORED']) on current inode",
+          "ts": "2026-12-08T23:35:36.969Z"
         }
       ],
       "thread_alive": true
@@ -84,8 +85,8 @@ $ curl -sS http://127.0.0.1:8012/api/admin/status
 
 
 [1;36m==== 2. 复现：发布 1 份停印报告，原子替换同一个正式文件 ====[0m
-[publish] #2 停印 (stop) -> /workspace/artifacts/demo-data/current.json [30.753 ms]
-[publish] done: 1 report(s), last seq=2, file=/workspace/artifacts/demo-data/current.json
+[publish] #2 停印 (stop) -> /workspace/data/reports/current.json [5.746 ms]
+[publish] done: 1 report(s), last seq=2, file=/workspace/data/reports/current.json
 本次停印报告号 = 2；等待 1s 让旧监视器事件排空...
 $ curl /api/reports/2（旧监视器漏报时应为 404 report_not_found）
 {"detail":{"code":"report_not_found","report_seq":2,"latest_seq":1,"message":"报告号 2 暂不可查（可能正处于漏报/监视切换窗口）"}}
@@ -98,8 +99,8 @@ HTTP_STATUS=404
 旧监视器最近事件（应能看到 BUG: ... IN_DELETE_SELF/IGNORED ...）：
 [
   {
-    "decision": "inotify_add_watch(path=/workspace/artifacts/demo-data/current.json, wd=1, mask=0x8c02 ['IN_MODIFY', 'IN_DELETE_SELF', 'IN_MOVE_SELF', 'IN_IGNORED']) on current inode",
-    "ts": "2026-12-08T21:22:49.477Z"
+    "decision": "inotify_add_watch(path=/workspace/data/reports/current.json, wd=1, mask=0x8c02 ['IN_MODIFY', 'IN_DELETE_SELF', 'IN_MOVE_SELF', 'IN_IGNORED']) on current inode",
+    "ts": "2026-12-08T23:35:36.969Z"
   },
   {
     "wd": 1,
@@ -109,7 +110,7 @@ HTTP_STATUS=404
     ],
     "name": "",
     "decision": "BUG: watched inode invalidated by atomic replace (DELETE_SELF/IGNORED); no re-add_watch -> subsequent reports missed",
-    "ts": "2026-12-08T21:22:58.791Z"
+    "ts": "2026-12-08T23:36:04.320Z"
   },
   {
     "wd": 1,
@@ -119,22 +120,30 @@ HTTP_STATUS=404
     ],
     "name": "",
     "decision": "BUG: watched inode invalidated by atomic replace (DELETE_SELF/IGNORED); no re-add_watch -> subsequent reports missed",
-    "ts": "2026-12-08T21:22:58.791Z"
+    "ts": "2026-12-08T23:36:04.321Z"
   }
 ]
 
 [1;36m==== 3. 值班员通过 API 在原进程热修（不重启） ====[0m
-$ curl -sS -X POST http://127.0.0.1:8012/api/admin/hotfix -H Content-Type: application/json -d {"strategy":"dir-watch","operator":"demo-oncall","reason":"demo: 替换正式文件后停印漏报，热修目录监视"}
+$ curl -sS -X POST http://127.0.0.1:8001/api/admin/hotfix -H Content-Type: application/json -d {"strategy":"dir-watch","operator":"demo-oncall","reason":"demo: 替换正式文件后停印漏报，热修目录监视"}
 {
   "ok": true,
-  "message": "已在原进程完成热修：监视策略切换为 dir-watch；热修水位报告号 2",
+  "switched": true,
+  "degraded": false,
+  "requested_strategy": "dir-watch",
+  "active_mode": "dir-watch",
+  "degraded_reason": null,
+  "generation": 1,
+  "message": "已在原进程完成热切换：监视策略 legacy -> dir-watch（代次 1），新监视器可继续收报；热修水位报告号 2",
   "hotfix": {
-    "id": "HF-bae7c2577ad4",
+    "id": "HF-91c0c767105e",
     "generation": 1,
-    "applied_at": "2026-12-08T21:22:59.994Z",
+    "applied_at": "2026-12-08T23:36:05.510Z",
     "operator": "demo-oncall",
     "reason": "demo: 替换正式文件后停印漏报，热修目录监视",
     "strategy": "dir-watch",
+    "requested_strategy": "dir-watch",
+    "outcome": "applied",
     "previous_mode": "legacy",
     "watermark_seq": 2,
     "watcher_name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
@@ -145,7 +154,7 @@ $ curl -sS -X POST http://127.0.0.1:8012/api/admin/hotfix -H Content-Type: appli
     "mode": "dir-watch",
     "name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
     "setup_error": null,
-    "started_at": "2026-12-08T21:22:59.964Z",
+    "started_at": "2026-12-08T23:36:05.480Z",
     "stats": {
       "events": 0,
       "reads": 1,
@@ -155,12 +164,12 @@ $ curl -sS -X POST http://127.0.0.1:8012/api/admin/hotfix -H Content-Type: appli
       "missing_file": 0,
       "last_error": null,
       "last_ingested_seq": 2,
-      "last_ingested_at_ns": 1796764979965181400
+      "last_ingested_at_ns": 1796772965481424000
     },
     "last_events": [
       {
-        "decision": "inotify_add_watch(dir=/workspace/artifacts/demo-data, wd=1, mask=0x3c8 ['IN_CLOSE_WRITE', 'IN_MOVED_FROM', 'IN_MOVED_TO', 'IN_CREATE', 'IN_DELETE']); following target name='current.json'",
-        "ts": "2026-12-08T21:22:59.964Z"
+        "decision": "inotify_add_watch(dir=/workspace/data/reports, wd=1, mask=0x3c8 ['IN_CLOSE_WRITE', 'IN_MOVED_FROM', 'IN_MOVED_TO', 'IN_CREATE', 'IN_DELETE']); following target name='current.json'; wait_impl=poll fd=15",
+        "ts": "2026-12-08T23:36:05.481Z"
       }
     ],
     "thread_alive": true
@@ -177,7 +186,7 @@ parse error: Invalid numeric literal at line 3, column 0
   "schema": "prepress-report/v1",
   "seq": 2,
   "job_id": "JOB-20261208-0002",
-  "issued_at": "2026-12-08T21:22:58.762Z",
+  "issued_at": "2026-12-08T23:36:04.316Z",
   "verdict": "stop",
   "conclusion": "停印",
   "summary": "第 2 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。",
@@ -231,19 +240,19 @@ parse error: Invalid numeric literal at line 3, column 0
       "detail": "其余位图 ≥ 300 dpi（实测 322 dpi）"
     }
   ],
-  "ingested_at": "2026-12-08T21:22:59.965Z",
+  "ingested_at": "2026-12-08T23:36:05.481Z",
   "source": "dir-watch-initial-reconcile"
 }
 
 
 [1;36m==== 4. 签收语义：再发 3 份（放行、停印、停印），验证迟到签收不确认新告警 ====[0m
-[publish] #3 放行 (pass) -> /workspace/artifacts/demo-data/current.json [11.688 ms]
-[publish] #4 停印 (stop) -> /workspace/artifacts/demo-data/current.json [4.741 ms]
-[publish] #5 停印 (stop) -> /workspace/artifacts/demo-data/current.json [222.656 ms]
-[publish] done: 3 report(s), last seq=5, file=/workspace/artifacts/demo-data/current.json
+[publish] #3 放行 (pass) -> /workspace/data/reports/current.json [6.301 ms]
+[publish] #4 停印 (stop) -> /workspace/data/reports/current.json [4.704 ms]
+[publish] #5 停印 (stop) -> /workspace/data/reports/current.json [5.432 ms]
+[publish] done: 3 report(s), last seq=5, file=/workspace/data/reports/current.json
 放行=#3  旧停印=#4  最新停印=#5
 $ 迟到签收旧停印 #4（此时更新的 #5 已存在）
-$ curl -sS -X POST http://127.0.0.1:8012/api/alerts/4/ack -H Content-Type: application/json -d {"operator":"late-clerk","note":"网络延迟，补签旧报告"}
+$ curl -sS -X POST http://127.0.0.1:8001/api/alerts/4/ack -H Content-Type: application/json -d {"operator":"late-clerk","note":"网络延迟，补签旧报告"}
 {
   "ok": true,
   "changed": true,
@@ -251,18 +260,18 @@ $ curl -sS -X POST http://127.0.0.1:8012/api/alerts/4/ack -H Content-Type: appli
   "alert": {
     "report_seq": 4,
     "job_id": "JOB-20261208-0004",
-    "issued_at": "2026-12-08T21:23:00.847Z",
+    "issued_at": "2026-12-08T23:36:06.367Z",
     "verdict": "stop",
     "conclusion": "停印",
     "summary": "第 4 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。",
     "status": "acknowledged",
-    "created_at": "2026-12-08T21:23:00.851Z",
-    "acked_at": "2026-12-08T21:23:01.355Z",
+    "created_at": "2026-12-08T23:36:06.372Z",
+    "acked_at": "2026-12-08T23:36:06.637Z",
     "acked_by": "late-clerk",
     "ack_note": "网络延迟，补签旧报告",
     "ack_history": [
       {
-        "ts_ns": 1796764981355176000,
+        "ts_ns": 1796772966637840600,
         "operator": "late-clerk",
         "note": "网络延迟，补签旧报告",
         "idempotent": false
@@ -272,16 +281,16 @@ $ curl -sS -X POST http://127.0.0.1:8012/api/alerts/4/ack -H Content-Type: appli
 }
 
 $ 查询最新告警 #5 —— 必须仍是 open（旧号签收不得确认新告警）
-$ curl -sS http://127.0.0.1:8012/api/alerts/5
+$ curl -sS http://127.0.0.1:8001/api/alerts/5
 {
   "report_seq": 5,
   "job_id": "JOB-20261208-0005",
-  "issued_at": "2026-12-08T21:23:01.047Z",
+  "issued_at": "2026-12-08T23:36:06.567Z",
   "verdict": "stop",
   "conclusion": "停印",
   "summary": "第 5 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。",
   "status": "open",
-  "created_at": "2026-12-08T21:23:01.236Z",
+  "created_at": "2026-12-08T23:36:06.572Z",
   "acked_at": null,
   "acked_by": null,
   "ack_note": null,
@@ -297,7 +306,7 @@ $ 对不存在的报告号 #999999 签收 —— 404
 HTTP_STATUS=404
 
 $ 正常签收最新停印 #5
-$ curl -sS -X POST http://127.0.0.1:8012/api/alerts/5/ack -H Content-Type: application/json -d {"operator":"demo-oncall","note":"已核对印前报告"}
+$ curl -sS -X POST http://127.0.0.1:8001/api/alerts/5/ack -H Content-Type: application/json -d {"operator":"demo-oncall","note":"已核对印前报告"}
 {
   "ok": true,
   "changed": true,
@@ -305,18 +314,18 @@ $ curl -sS -X POST http://127.0.0.1:8012/api/alerts/5/ack -H Content-Type: appli
   "alert": {
     "report_seq": 5,
     "job_id": "JOB-20261208-0005",
-    "issued_at": "2026-12-08T21:23:01.047Z",
+    "issued_at": "2026-12-08T23:36:06.567Z",
     "verdict": "stop",
     "conclusion": "停印",
     "summary": "第 5 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。",
     "status": "acknowledged",
-    "created_at": "2026-12-08T21:23:01.236Z",
-    "acked_at": "2026-12-08T21:23:01.495Z",
+    "created_at": "2026-12-08T23:36:06.572Z",
+    "acked_at": "2026-12-08T23:36:06.786Z",
     "acked_by": "demo-oncall",
     "ack_note": "已核对印前报告",
     "ack_history": [
       {
-        "ts_ns": 1796764981495702300,
+        "ts_ns": 1796772966786263000,
         "operator": "demo-oncall",
         "note": "已核对印前报告",
         "idempotent": false
@@ -327,17 +336,17 @@ $ curl -sS -X POST http://127.0.0.1:8012/api/alerts/5/ack -H Content-Type: appli
 
 
 [1;36m==== 5. 两路查询照常：集合查询 /api/reports 与按号点查 /api/reports/5 ====[0m
-$ curl -sS http://127.0.0.1:8012/api/reports?limit=100
+$ curl -sS http://127.0.0.1:8001/api/reports?limit=100
 {
   "items": [
     {
       "schema": "prepress-report/v1",
       "seq": 1,
       "job_id": "JOB-20261208-0001",
-      "issued_at": "2026-12-08T21:22:42.295Z",
+      "issued_at": "2026-12-08T23:35:36.233Z",
       "verdict": "pass",
       "conclusion": "放行",
-      "summary": "第 1 号印前报告：全部校验通过，结论放行，可下版印刷。",
+      "summary": "本地启动初始化：首份放行报告（基线监视器启动前已存在）",
       "checks": [
         {
           "code": "BLEED",
@@ -388,14 +397,14 @@ $ curl -sS http://127.0.0.1:8012/api/reports?limit=100
           "detail": "EAN-13 条码等级 B 以上，可识读"
         }
       ],
-      "ingested_at": "2026-12-08T21:22:49.478Z",
+      "ingested_at": "2026-12-08T23:35:36.969Z",
       "source": "legacy-initial-load"
     },
     {
       "schema": "prepress-report/v1",
       "seq": 2,
       "job_id": "JOB-20261208-0002",
-      "issued_at": "2026-12-08T21:22:58.762Z",
+      "issued_at": "2026-12-08T23:36:04.316Z",
       "verdict": "stop",
       "conclusion": "停印",
       "summary": "第 2 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。",
@@ -449,14 +458,14 @@ $ curl -sS http://127.0.0.1:8012/api/reports?limit=100
           "detail": "其余位图 ≥ 300 dpi（实测 322 dpi）"
         }
       ],
-      "ingested_at": "2026-12-08T21:22:59.965Z",
+      "ingested_at": "2026-12-08T23:36:05.481Z",
       "source": "dir-watch-initial-reconcile"
     },
     {
       "schema": "prepress-report/v1",
       "seq": 3,
       "job_id": "JOB-20261208-0003",
-      "issued_at": "2026-12-08T21:23:00.647Z",
+      "issued_at": "2026-12-08T23:36:06.167Z",
       "verdict": "pass",
       "conclusion": "放行",
       "summary": "第 3 号印前报告：全部校验通过，结论放行，可下版印刷。",
@@ -510,14 +519,14 @@ $ curl -sS http://127.0.0.1:8012/api/reports?limit=100
           "detail": "EAN-13 条码等级 B 以上，可识读"
         }
       ],
-      "ingested_at": "2026-12-08T21:23:00.658Z",
+      "ingested_at": "2026-12-08T23:36:06.173Z",
       "source": "dir-inotify:IN_MOVED_TO"
     },
     {
       "schema": "prepress-report/v1",
       "seq": 4,
       "job_id": "JOB-20261208-0004",
-      "issued_at": "2026-12-08T21:23:00.847Z",
+      "issued_at": "2026-12-08T23:36:06.367Z",
       "verdict": "stop",
       "conclusion": "停印",
       "summary": "第 4 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。",
@@ -571,14 +580,14 @@ $ curl -sS http://127.0.0.1:8012/api/reports?limit=100
           "detail": "其余位图 ≥ 300 dpi（实测 344 dpi）"
         }
       ],
-      "ingested_at": "2026-12-08T21:23:00.851Z",
+      "ingested_at": "2026-12-08T23:36:06.372Z",
       "source": "dir-inotify:IN_MOVED_TO"
     },
     {
       "schema": "prepress-report/v1",
       "seq": 5,
       "job_id": "JOB-20261208-0005",
-      "issued_at": "2026-12-08T21:23:01.047Z",
+      "issued_at": "2026-12-08T23:36:06.567Z",
       "verdict": "stop",
       "conclusion": "停印",
       "summary": "第 5 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。",
@@ -632,7 +641,7 @@ $ curl -sS http://127.0.0.1:8012/api/reports?limit=100
           "detail": "其余边界陷印正常（0.10 mm）"
         }
       ],
-      "ingested_at": "2026-12-08T21:23:01.236Z",
+      "ingested_at": "2026-12-08T23:36:06.572Z",
       "source": "dir-inotify:IN_MOVED_TO"
     }
   ],
@@ -641,12 +650,12 @@ $ curl -sS http://127.0.0.1:8012/api/reports?limit=100
   "verdict_filter": null
 }
 
-$ curl -sS http://127.0.0.1:8012/api/reports/5
+$ curl -sS http://127.0.0.1:8001/api/reports/5
 {
   "schema": "prepress-report/v1",
   "seq": 5,
   "job_id": "JOB-20261208-0005",
-  "issued_at": "2026-12-08T21:23:01.047Z",
+  "issued_at": "2026-12-08T23:36:06.567Z",
   "verdict": "stop",
   "conclusion": "停印",
   "summary": "第 5 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。",
@@ -700,22 +709,22 @@ $ curl -sS http://127.0.0.1:8012/api/reports/5
       "detail": "其余边界陷印正常（0.10 mm）"
     }
   ],
-  "ingested_at": "2026-12-08T21:23:01.236Z",
+  "ingested_at": "2026-12-08T23:36:06.572Z",
   "source": "dir-inotify:IN_MOVED_TO"
 }
 
-$ curl -sS http://127.0.0.1:8012/api/alerts
+$ curl -sS http://127.0.0.1:8001/api/alerts
 {
   "items": [
     {
       "report_seq": 2,
       "job_id": "JOB-20261208-0002",
-      "issued_at": "2026-12-08T21:22:58.762Z",
+      "issued_at": "2026-12-08T23:36:04.316Z",
       "verdict": "stop",
       "conclusion": "停印",
       "summary": "第 2 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。",
       "status": "open",
-      "created_at": "2026-12-08T21:22:59.965Z",
+      "created_at": "2026-12-08T23:36:05.481Z",
       "acked_at": null,
       "acked_by": null,
       "ack_note": null,
@@ -724,18 +733,18 @@ $ curl -sS http://127.0.0.1:8012/api/alerts
     {
       "report_seq": 4,
       "job_id": "JOB-20261208-0004",
-      "issued_at": "2026-12-08T21:23:00.847Z",
+      "issued_at": "2026-12-08T23:36:06.367Z",
       "verdict": "stop",
       "conclusion": "停印",
       "summary": "第 4 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。",
       "status": "acknowledged",
-      "created_at": "2026-12-08T21:23:00.851Z",
-      "acked_at": "2026-12-08T21:23:01.355Z",
+      "created_at": "2026-12-08T23:36:06.372Z",
+      "acked_at": "2026-12-08T23:36:06.637Z",
       "acked_by": "late-clerk",
       "ack_note": "网络延迟，补签旧报告",
       "ack_history": [
         {
-          "ts_ns": 1796764981355176000,
+          "ts_ns": 1796772966637840600,
           "operator": "late-clerk",
           "note": "网络延迟，补签旧报告",
           "idempotent": false
@@ -745,18 +754,18 @@ $ curl -sS http://127.0.0.1:8012/api/alerts
     {
       "report_seq": 5,
       "job_id": "JOB-20261208-0005",
-      "issued_at": "2026-12-08T21:23:01.047Z",
+      "issued_at": "2026-12-08T23:36:06.567Z",
       "verdict": "stop",
       "conclusion": "停印",
       "summary": "第 5 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。",
       "status": "acknowledged",
-      "created_at": "2026-12-08T21:23:01.236Z",
-      "acked_at": "2026-12-08T21:23:01.495Z",
+      "created_at": "2026-12-08T23:36:06.572Z",
+      "acked_at": "2026-12-08T23:36:06.786Z",
       "acked_by": "demo-oncall",
       "ack_note": "已核对印前报告",
       "ack_history": [
         {
-          "ts_ns": 1796764981495702300,
+          "ts_ns": 1796772966786263000,
           "operator": "demo-oncall",
           "note": "已核对印前报告",
           "idempotent": false
@@ -769,8 +778,270 @@ $ curl -sS http://127.0.0.1:8012/api/alerts
 }
 
 
-演示完成。接下来运行验收（修复后 20 份 × 500ms，逐份可查，P95 ≤ 150ms）：
+[1;36m==== 6. 热切换语义：成功响应给出实际收报模式（active_mode） ====[0m
+切到 poll：
+$ curl -sS -X POST http://127.0.0.1:8001/api/admin/hotfix -H Content-Type: application/json -d {"strategy":"poll","operator":"demo-oncall","reason":"demo: 展示 active_mode/switched/degraded 字段"}
+{
+  "ok": true,
+  "switched": true,
+  "degraded": false,
+  "requested_strategy": "poll",
+  "active_mode": "poll",
+  "degraded_reason": null,
+  "generation": 2,
+  "message": "已在原进程完成热切换：监视策略 dir-watch -> poll（代次 2），新监视器可继续收报；热修水位报告号 5",
+  "hotfix": {
+    "id": "HF-1db5d8483fcf",
+    "generation": 2,
+    "applied_at": "2026-12-08T23:36:07.074Z",
+    "operator": "demo-oncall",
+    "reason": "demo: 展示 active_mode/switched/degraded 字段",
+    "strategy": "poll",
+    "requested_strategy": "poll",
+    "outcome": "applied",
+    "previous_mode": "dir-watch",
+    "watermark_seq": 5,
+    "watcher_name": "poll-inode-signature (stat dev/ino/mtime/size)",
+    "fallback_used": null,
+    "note": "in-process swap: dir-watch-replace-safe (watch parent for MOVED_TO + reconcile) -> poll-inode-signature (stat dev/ino/mtime/size)"
+  },
+  "watcher": {
+    "mode": "poll",
+    "name": "poll-inode-signature (stat dev/ino/mtime/size)",
+    "setup_error": null,
+    "started_at": "2026-12-08T23:36:07.030Z",
+    "stats": {
+      "events": 0,
+      "reads": 1,
+      "ingested_new": 0,
+      "duplicates": 1,
+      "errors": 0,
+      "missing_file": 0,
+      "last_error": null,
+      "last_ingested_seq": 5,
+      "last_ingested_at_ns": 1796772967031404300
+    },
+    "last_events": [
+      {
+        "decision": "polling every 25 ms; signature=(2065, 46051222, 1796772966568464960, 1497)",
+        "ts": "2026-12-08T23:36:07.031Z"
+      }
+    ],
+    "thread_alive": true
+  },
+  "supported_strategies": [
+    "dir-watch",
+    "poll"
+  ]
+}
+
+切回 dir-watch：
+$ curl -sS -X POST http://127.0.0.1:8001/api/admin/hotfix -H Content-Type: application/json -d {"strategy":"dir-watch","operator":"demo-oncall","reason":"demo: 切回目录监视"}
+{
+  "ok": true,
+  "switched": true,
+  "degraded": false,
+  "requested_strategy": "dir-watch",
+  "active_mode": "dir-watch",
+  "degraded_reason": null,
+  "generation": 3,
+  "message": "已在原进程完成热切换：监视策略 poll -> dir-watch（代次 3），新监视器可继续收报；热修水位报告号 5",
+  "hotfix": {
+    "id": "HF-ab9ed1ac4514",
+    "generation": 3,
+    "applied_at": "2026-12-08T23:36:07.092Z",
+    "operator": "demo-oncall",
+    "reason": "demo: 切回目录监视",
+    "strategy": "dir-watch",
+    "requested_strategy": "dir-watch",
+    "outcome": "applied",
+    "previous_mode": "poll",
+    "watermark_seq": 5,
+    "watcher_name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
+    "fallback_used": null,
+    "note": "in-process swap: poll-inode-signature (stat dev/ino/mtime/size) -> dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)"
+  },
+  "watcher": {
+    "mode": "dir-watch",
+    "name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
+    "setup_error": null,
+    "started_at": "2026-12-08T23:36:07.091Z",
+    "stats": {
+      "events": 0,
+      "reads": 1,
+      "ingested_new": 0,
+      "duplicates": 1,
+      "errors": 0,
+      "missing_file": 0,
+      "last_error": null,
+      "last_ingested_seq": 5,
+      "last_ingested_at_ns": 1796772967092063700
+    },
+    "last_events": [
+      {
+        "decision": "inotify_add_watch(dir=/workspace/data/reports, wd=1, mask=0x3c8 ['IN_CLOSE_WRITE', 'IN_MOVED_FROM', 'IN_MOVED_TO', 'IN_CREATE', 'IN_DELETE']); following target name='current.json'; wait_impl=poll fd=14",
+        "ts": "2026-12-08T23:36:07.091Z"
+      }
+    ],
+    "thread_alive": true
+  },
+  "supported_strategies": [
+    "dir-watch",
+    "poll"
+  ]
+}
+
+热修历史（注意 outcome/requested_strategy 字段）：
+{
+  "id": "HF-ab9ed1ac4514",
+  "generation": 3,
+  "applied_at": "2026-12-08T23:36:07.092Z",
+  "operator": "demo-oncall",
+  "reason": "demo: 切回目录监视",
+  "strategy": "dir-watch",
+  "requested_strategy": "dir-watch",
+  "outcome": "applied",
+  "previous_mode": "poll",
+  "watermark_seq": 5,
+  "watcher_name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
+  "fallback_used": null,
+  "note": "in-process swap: poll-inode-signature (stat dev/ino/mtime/size) -> dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)"
+}
+3
+
+[1;36m==== 7. 故障注入：目录禁止列出（chmod 0333），从 poll 切 dir-watch -> 降级保留 poll、代次不变 ====[0m
+先切到 poll（值班员起点）：
+{
+  "switched": true,
+  "active_mode": "poll",
+  "generation": 4
+}
+$ curl -sS -X POST http://127.0.0.1:8001/api/admin/hotfix -H Content-Type: application/json -d {"strategy":"dir-watch","operator":"demo-oncall","reason":"demo: 目录不可列出故障注入"}
+{
+  "ok": true,
+  "switched": false,
+  "degraded": true,
+  "requested_strategy": "dir-watch",
+  "active_mode": "poll",
+  "degraded_reason": "dir-watch setup failed: InotifyError: [Errno 13] inotify_add_watch(PosixPath('/workspace/data/reports'), 0x3c8): Permission denied",
+  "generation": 4,
+  "message": "切换未生效：dir-watch 暂不可用（dir-watch setup failed: InotifyError: [Errno 13] inotify_add_watch(PosixPath('/workspace/data/reports'), 0x3c8): Permission denied）；已保留原 poll 监视继续收报，切换代次不变 （4）。故障解除后可重试。",
+  "hotfix": {
+    "id": "HF-2d6d2d555cf7",
+    "generation": 4,
+    "applied_at": "2026-12-08T23:36:07.338Z",
+    "operator": "demo-oncall",
+    "reason": "demo: 目录不可列出故障注入",
+    "strategy": "poll",
+    "requested_strategy": "dir-watch",
+    "outcome": "kept-previous",
+    "previous_mode": "poll",
+    "watermark_seq": 5,
+    "watcher_name": "poll-inode-signature (stat dev/ino/mtime/size)",
+    "fallback_used": null,
+    "note": "dir-watch setup failed: InotifyError: [Errno 13] inotify_add_watch(PosixPath('/workspace/data/reports'), 0x3c8): Permission denied; kept previous poll watcher; generation unchanged"
+  },
+  "watcher": {
+    "mode": "poll",
+    "name": "poll-inode-signature (stat dev/ino/mtime/size)",
+    "setup_error": null,
+    "started_at": "2026-12-08T23:36:07.215Z",
+    "stats": {
+      "events": 0,
+      "reads": 1,
+      "ingested_new": 0,
+      "duplicates": 1,
+      "errors": 0,
+      "missing_file": 0,
+      "last_error": null,
+      "last_ingested_seq": 5,
+      "last_ingested_at_ns": 1796772967215655000
+    },
+    "last_events": [
+      {
+        "decision": "polling every 25 ms; signature=(2065, 46051222, 1796772966568464960, 1497)",
+        "ts": "2026-12-08T23:36:07.215Z"
+      }
+    ],
+    "thread_alive": true
+  },
+  "supported_strategies": [
+    "dir-watch",
+    "poll"
+  ]
+}
+
+↑ 期望：switched=false degraded=true active_mode=poll，degraded_reason 说明 EACCES，
+   generation 保持 4 不变（保留原 poll 监视）
+故障期间 poll 仍按路径收报：发布 1 份停印报告...
+[publish] #6 停印 (stop) -> /workspace/data/reports/current.json [4.153 ms]
+[publish] done: 1 report(s), last seq=6, file=/workspace/data/reports/current.json
+{"schema":"prepress-report/v1","seq":6,"job_id":"JOB-20261208-0006","issued_at":"2026-12-08T23:36:07.464Z","verdict":"stop","conclusion":"停印","summary":"第 6 号印前报告：发现未达标项，结论停印，禁止下版，请值班员处理并签收。","checks":[{"code":"BARCODE","name":"条码校验","ok":false,"detail":"条码静区不足，等级 D，生产线扫码失败"},{"code":"PAGEBOX","name":"页面尺寸","ok":false,"detail":"第 12 页裁切框偏移 2.0 mm"},{"code":"BLEED","name":"出血设置","ok":true,"detail":"四边出血 3.0 mm，符合工单要求"},{"code":"COLOR","name":"色彩模式","ok":true,"detail":"其余对象已转 CMYK，ICC 配置一致"},{"code":"FONTS","name":"字体转曲","ok":true,"detail":"其余字体已嵌入/转曲，无缺失"},{"code":"INK","name":"油墨总量","ok":true,"detail":"其余色块 TAC 合格"},{"code":"RESOLUTION","name":"图像分辨率","ok":true,"detail":"其余位图 ≥ 300 dpi（实测 366 dpi）"},{"code":"TRAPPING","name":"陷印处理","ok":true,"detail":"其余边界陷印正常（0.10 mm）"}],"ingested_at":"2026-12-08T23:36:07.492Z","source":"poll-stat-change"}
+HTTP_STATUS=200
+
+
+[1;36m==== 8. 故障解除（chmod 0755）后重试 -> 成功切到 dir-watch ====[0m
+$ curl -sS -X POST http://127.0.0.1:8001/api/admin/hotfix -H Content-Type: application/json -d {"strategy":"dir-watch","operator":"demo-oncall","reason":"demo: 故障解除后重试"}
+{
+  "ok": true,
+  "switched": true,
+  "degraded": false,
+  "requested_strategy": "dir-watch",
+  "active_mode": "dir-watch",
+  "degraded_reason": null,
+  "generation": 5,
+  "message": "已在原进程完成热切换：监视策略 poll -> dir-watch（代次 5），新监视器可继续收报；热修水位报告号 6",
+  "hotfix": {
+    "id": "HF-32dd19bee951",
+    "generation": 5,
+    "applied_at": "2026-12-08T23:36:07.843Z",
+    "operator": "demo-oncall",
+    "reason": "demo: 故障解除后重试",
+    "strategy": "dir-watch",
+    "requested_strategy": "dir-watch",
+    "outcome": "applied",
+    "previous_mode": "poll",
+    "watermark_seq": 6,
+    "watcher_name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
+    "fallback_used": null,
+    "note": "in-process swap: poll-inode-signature (stat dev/ino/mtime/size) -> dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)"
+  },
+  "watcher": {
+    "mode": "dir-watch",
+    "name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
+    "setup_error": null,
+    "started_at": "2026-12-08T23:36:07.842Z",
+    "stats": {
+      "events": 0,
+      "reads": 1,
+      "ingested_new": 0,
+      "duplicates": 1,
+      "errors": 0,
+      "missing_file": 0,
+      "last_error": null,
+      "last_ingested_seq": 6,
+      "last_ingested_at_ns": 1796772967842952700
+    },
+    "last_events": [
+      {
+        "decision": "inotify_add_watch(dir=/workspace/data/reports, wd=1, mask=0x3c8 ['IN_CLOSE_WRITE', 'IN_MOVED_FROM', 'IN_MOVED_TO', 'IN_CREATE', 'IN_DELETE']); following target name='current.json'; wait_impl=poll fd=14",
+        "ts": "2026-12-08T23:36:07.842Z"
+      }
+    ],
+    "thread_alive": true
+  },
+  "supported_strategies": [
+    "dir-watch",
+    "poll"
+  ]
+}
+
+完整的 20 次连试 + /proc 泄漏核对见：python3 scripts/reproduce_switch_faults.py
+
+演示完成。接下来运行验收（24 份停印 × 200ms，期间切换+重试，报告+告警逐份可查，P95 ≤ 120ms）：
   # 对已启动的 Compose 栈：
-  python3 scripts/verify_e2e.py --base-url http://127.0.0.1:8012 --report-file "/workspace/artifacts/demo-data/current.json"
+  python3 scripts/verify_e2e.py --base-url http://127.0.0.1:8001 --report-file "/workspace/data/reports/current.json"
   # 或一条命令完成本地起栈+全场景：
   ./scripts/verify_e2e.sh local
+  # 热切换两种故障的本地复现样例（fd>=1024 / 目录不可列出 + 20 次连试零泄漏）：
+  python3 scripts/reproduce_switch_faults.py

@@ -3,12 +3,14 @@
   "bug_inode_events": 2,
   "missed_seq": 2,
   "hotfix": {
-    "id": "HF-c72e94e394d6",
+    "id": "HF-08b4fdd6c575",
     "generation": 1,
-    "applied_at": "2026-12-08T21:25:58.684Z",
+    "applied_at": "2026-12-08T23:47:41.048Z",
     "operator": "local-sample-oncall",
     "reason": "本地样例：替换后停印漏报，热修目录监视",
     "strategy": "dir-watch",
+    "requested_strategy": "dir-watch",
+    "outcome": "applied",
     "previous_mode": "legacy",
     "watermark_seq": 2,
     "watcher_name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
@@ -26,12 +28,12 @@
     {
       "report_seq": 2,
       "job_id": "JOB-20261208-0002",
-      "issued_at": "2026-12-08T21:25:57.077Z",
+      "issued_at": "2026-12-08T23:47:39.442Z",
       "verdict": "stop",
       "conclusion": "停印",
       "summary": "复现报告：出血不足/分辨率不达标，结论停印。",
       "status": "open",
-      "created_at": "2026-12-08T21:25:58.638Z",
+      "created_at": "2026-12-08T23:47:41.002Z",
       "acked_at": null,
       "acked_by": null,
       "ack_note": null,
@@ -40,12 +42,12 @@
     {
       "report_seq": 3,
       "job_id": "JOB-20261208-0003",
-      "issued_at": "2026-12-08T21:25:58.684Z",
+      "issued_at": "2026-12-08T23:47:41.048Z",
       "verdict": "stop",
       "conclusion": "停印",
       "summary": "热修后报告：另有一项色差超标，停印。",
       "status": "open",
-      "created_at": "2026-12-08T21:25:58.688Z",
+      "created_at": "2026-12-08T23:47:41.052Z",
       "acked_at": null,
       "acked_by": null,
       "ack_note": null,
@@ -56,39 +58,39 @@
     {
       "stage": "1-seed",
       "message": "发布初始报告 #1（放行），已原子写入正式文件",
-      "ts": 1796765156.826906
+      "ts": 1796773659.1914015
     },
     {
       "stage": "2-watch",
       "message": "旧版 LegacyInodeWatcher 已启动并首读入库 #1；watch 模式=legacy",
-      "ts": 1796765156.827745
+      "ts": 1796773659.192157
     },
     {
       "stage": "3-replace",
       "message": "发布停印报告 #2（停印）：临时文件 + os.replace 替换同一正式文件",
-      "ts": 1796765157.0824833
+      "ts": 1796773659.446704
     },
     {
       "stage": "4-miss",
       "message": "旧监视器入库报告号=[1]；停印告警数=0；#2 未被捕获（漏报复现）",
-      "ts": 1796765158.6378865,
+      "ts": 1796773661.0016932,
       "missed": true,
       "bug_event_count": 2
     },
     {
       "stage": "5-hotfix",
       "message": "已在原进程热修：generation=1 策略=dir-watch；in-process swap: legacy-inode-watch (BUG: pinned to first inode, no re-watch) -> dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
-      "ts": 1796765158.6840627
+      "ts": 1796773661.0482147
     },
     {
       "stage": "6-reconcile",
       "message": "新监视器启动即对账当前正式文件，补回漏报的 #2 停印报告: True",
-      "ts": 1796765158.6841073
+      "ts": 1796773661.0482426
     },
     {
       "stage": "7-after-fix",
       "message": "热修后发布的 #3（停印）被目录监视实时捕获: True",
-      "ts": 1796765158.6892672
+      "ts": 1796773661.0532126
     }
   ]
 }

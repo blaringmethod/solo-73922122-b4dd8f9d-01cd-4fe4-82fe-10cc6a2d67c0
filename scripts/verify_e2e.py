@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""端到端验收：复现漏报 → API 热修 → 热修期两路查询 → 签收语义 → 20×500ms 性能。
+"""端到端验收：复现漏报 → API 热修 → 热修期两路查询 → 签收语义 → 24×200ms 热切换负载。
 
 两种运行模式
 ------------
@@ -21,7 +21,12 @@
 * 热修切换窗口内落地的报告最终可查；热修对账补回漏报报告；
 * 签收严格按报告号：旧号迟到签收不确认新告警；无告警号签收 404；
 * 报告号全程单调不回退；
-* 修复后每 500ms 一份、共 20 份，逐份可查；发布完成→API 可查的 P95 ≤ 150ms。
+* 热切换负载：每 200ms 一份、共 24 份停印报告，期间先切到 poll 再发起
+  poll->dir-watch 切换与重试（自起栈模式下首次尝试注入“目录不可列出”故障，
+  响应须降级保留 poll 且代次不变，故障解除后重试成功）；每份报告及其停印
+  告警都按号查到，发布完成→两者可查的 P95 ≤ 120ms；
+* 自起栈模式附加：目录不可列出时经 API 连试 20 次切换，用 /proc/<pid>/fd
+  核对服务进程新增 inotify 描述符为 0。
 
 产物：``artifacts/e2e/verification-report.json`` 与 ``burst-metrics.jsonl``。
 """
@@ -52,7 +57,6 @@ except Exception:
 
 from prepress.publisher import PrepressPublisher  # noqa: E402
 
-BURST_PATTERN = ["pass", "pass", "stop", "pass", "pass", "pass", "stop", "pass"]
 
 
 # --------------------------------------------------------------------------- HTTP
@@ -174,6 +178,46 @@ class PublisherThread(threading.Thread):
             self.error = repr(exc)
 
 
+class HotfixThread(threading.Thread):
+    """Fires one hot-switch request from a background thread (optionally after
+    a pre-hook such as chmod-based fault injection)."""
+
+    def __init__(self, client: Client, body: dict, pre=None):
+        super().__init__(daemon=True, name="hotfix-call")
+        self.client = client
+        self.body = body
+        self.pre = pre
+        self.status = 0
+        self.data: dict = {}
+        self.error = None
+
+    def run(self) -> None:
+        try:
+            if self.pre is not None:
+                self.pre()
+            self.status, self.data = self.client.request(
+                "POST", "/api/admin/hotfix", body=self.body, timeout=15)
+        except Exception as exc:  # noqa: BLE001
+            self.error = repr(exc)
+
+
+def proc_inotify_fds(pid: int) -> set[int]:
+    """inotify descriptor numbers of ``pid`` read from /proc (Linux)."""
+    out: set[int] = set()
+    base = f"/proc/{pid}/fd"
+    try:
+        names = os.listdir(base)
+    except OSError:
+        return out
+    for name in names:
+        try:
+            if "inotify" in os.readlink(os.path.join(base, name)):
+                out.add(int(name))
+        except OSError:
+            pass
+    return out
+
+
 # --------------------------------------------------------------------------- stats
 def percentile_linear(values: list[float], p: float) -> float:
     if not values:
@@ -224,8 +268,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--report-file", default=str(ROOT / "data" / "reports" / "current.json"))
     parser.add_argument("--port", type=int, default=0, help="自起栈端口（0=随机空闲端口）")
     parser.add_argument("--outdir", default=str(ROOT / "artifacts" / "e2e"))
-    parser.add_argument("--burst-count", type=int, default=20)
-    parser.add_argument("--burst-interval", type=float, default=0.5)
+    parser.add_argument("--burst-count", type=int, default=24)
+    parser.add_argument("--burst-interval", type=float, default=0.2)
+    parser.add_argument("--burst-p95-ms", type=float, default=120.0)
+    parser.add_argument("--leak-attempts", type=int, default=20,
+                        help="目录不可列出时经 API 连续切换尝试次数（仅自起栈模式做 /proc 核对）")
     args = parser.parse_args(argv)
 
     outdir = Path(args.outdir)
@@ -481,8 +528,42 @@ def main(argv: list[str] | None = None) -> int:
         check("签收状态机终态正确：此时仅剩热修窗口停印 #%s 未签" % mid_seq,
               st_open == 200 and open_seqs == [mid_seq], f"open_seqs={open_seqs}")
 
-        # ---------------------------------------------------------- Phase 4: 20 x 500ms + P95
-        print(f"[phase4] 开始修复后验收负载：{args.burst_count} 份，间隔 {args.burst_interval}s", flush=True)
+        # ------------------------------------------- Phase 4: 24 x 200ms 停印负载 + 热切换/重试
+        spawn_mode = server_proc is not None
+        print(f"[phase4] 热切换负载：{args.burst_count} 份停印报告，间隔 {args.burst_interval}s，"
+              f"期间发起 poll->dir-watch 切换与重试", flush=True)
+
+        # Operator story: the duty desk is running on poll and wants dir-watch.
+        st_prep, prep = client.request("POST", "/api/admin/hotfix", body={
+            "strategy": "poll", "operator": "e2e-oncall",
+            "reason": "E2E：负载阶段起点切到 poll 监视",
+        }, timeout=10)
+        check("负载前预置：已切到 poll 监视（实际收报模式=poll）",
+              st_prep == 200 and (prep or {}).get("switched") is True
+              and prep.get("active_mode") == "poll",
+              f"http={st_prep} active_mode={prep.get('active_mode') if prep else None}")
+        gen_pre_burst = (prep or {}).get("generation")
+
+        report_dir = report_file.parent
+
+        def _chmod(mode: int):
+            os.chmod(report_dir, mode)
+
+        # Switch attempt #1 fires mid-burst; in spawn mode the directory is
+        # made unlistable first (chmod 0333: listing denied, path reads still
+        # work) so the attempt must degrade and keep poll.  Attempt #2 (the
+        # retry) clears the fault first and must succeed.
+        switch1 = HotfixThread(client, {
+            "strategy": "dir-watch", "operator": "e2e-oncall",
+            "reason": "E2E 负载中第一次切换（注入目录不可列出故障）" if spawn_mode else "E2E 负载中切换",
+        }, pre=(lambda: _chmod(0o333)) if spawn_mode else None)
+        switch2 = HotfixThread(client, {
+            "strategy": "dir-watch", "operator": "e2e-oncall",
+            "reason": "E2E 负载中重试（故障已解除）" if spawn_mode else "E2E 负载中再次切换",
+        }, pre=(lambda: _chmod(0o755)) if spawn_mode else None)
+        fire1 = min(7, args.burst_count - 1)    # after publishing the 8th report
+        fire2 = min(15, args.burst_count - 1)   # after publishing the 16th report
+
         burst_metrics = []
         burst_seqs = []
         grid_start = time.perf_counter()
@@ -491,28 +572,33 @@ def main(argv: list[str] | None = None) -> int:
             remaining = target - time.perf_counter()
             if remaining > 0:
                 time.sleep(remaining)
-            pattern_verdict = BURST_PATTERN[i % len(BURST_PATTERN)]
             t_pub0 = time.perf_counter()
-            rep = publisher.publish(pattern_verdict, summary=f"验收负载第 {i + 1}/20 份")
+            rep = publisher.publish("stop", summary=f"热切换负载第 {i + 1}/{args.burst_count} 份（停印）")
             t_pub_done = time.perf_counter()
             published_seqs.append(rep.seq)
             burst_seqs.append(rep.seq)
+            if i == fire1:
+                switch1.start()
+            if i == fire2:
+                switch2.start()
 
+            # Every report AND its stop alert must be queryable by number.
             latency_ms = None
+            report_ms = None
             attempts = 0
             query_http = None
             deadline = time.monotonic() + 5.0
             while time.monotonic() < deadline:
                 attempts += 1
-                t_q0 = time.perf_counter()
                 st_q, data_q = client.request("GET", f"/api/reports/{rep.seq}", timeout=2)
                 query_http = st_q
                 if st_q == 200 and isinstance(data_q, dict) and data_q.get("seq") == rep.seq:
-                    # Measure from publication completion (atomic replace done)
-                    # to the first successful query response.
-                    latency_ms = (time.perf_counter() - t_pub_done) * 1000
-                    query_ms = (time.perf_counter() - t_q0) * 1000
-                    break
+                    if report_ms is None:
+                        report_ms = (time.perf_counter() - t_pub_done) * 1000
+                    st_a, data_a = client.request("GET", f"/api/alerts/{rep.seq}", timeout=2)
+                    if st_a == 200 and isinstance(data_a, dict) and data_a.get("report_seq") == rep.seq:
+                        latency_ms = (time.perf_counter() - t_pub_done) * 1000
+                        break
                 time.sleep(0.002)
             burst_metrics.append({
                 "index": i + 1,
@@ -521,18 +607,59 @@ def main(argv: list[str] | None = None) -> int:
                 "publish_call_ms": round((t_pub_done - t_pub0) * 1000, 3),
                 "query_http": query_http,
                 "poll_attempts": attempts,
-                "publish_to_queryable_ms": round(latency_ms, 3) if latency_ms is not None else None,
-                "last_query_call_ms": round(query_ms, 3) if latency_ms is not None else None,
+                "publish_to_report_queryable_ms": round(report_ms, 3) if report_ms is not None else None,
+                "publish_to_report_and_alert_ms": round(latency_ms, 3) if latency_ms is not None else None,
             })
-            print(f"[burst] {i + 1:2d}/{args.burst_count} seq=#{rep.seq:>3} "
-                  f"{rep.verdict.cn} 可查延迟={latency_ms if latency_ms is not None else 'TIMEOUT'} ms "
+            print(f"[burst] {i + 1:2d}/{args.burst_count} seq=#{rep.seq:>3} 停印 "
+                  f"报告+告警可查延迟={latency_ms if latency_ms is not None else 'TIMEOUT'} ms "
                   f"(polls={attempts})", flush=True)
+
+        switch1.join(timeout=10)
+        switch2.join(timeout=10)
+        if spawn_mode:
+            try:
+                os.chmod(report_dir, 0o755)  # belt & braces: always restore
+            except OSError:
+                pass
 
         with open(outdir / "burst-metrics.jsonl", "w", encoding="utf-8") as fh:
             for m in burst_metrics:
                 fh.write(json.dumps(m, ensure_ascii=False) + "\n")
 
-        latencies = [m["publish_to_queryable_ms"] for m in burst_metrics if m["publish_to_queryable_ms"] is not None]
+        # --- switch attempt assertions
+        s1 = switch1.data or {}
+        s2 = switch2.data or {}
+        evidence["burst_switches"] = {
+            "attempt_1": {"http": switch1.status, "error": switch1.error, "response": s1},
+            "attempt_2_retry": {"http": switch2.status, "error": switch2.error, "response": s2},
+            "fault_injected": spawn_mode,
+        }
+        if spawn_mode:
+            check("负载中第一次切换：目录不可列出 -> 降级保留 poll 且说明原因",
+                  switch1.status == 200 and s1.get("switched") is False
+                  and s1.get("degraded") is True and s1.get("active_mode") == "poll"
+                  and bool(s1.get("degraded_reason")),
+                  f"http={switch1.status} active_mode={s1.get('active_mode')} reason={s1.get('degraded_reason')}")
+            check("负载中第一次切换：切换代次不变（保留原可用监视）",
+                  s1.get("generation") == gen_pre_burst,
+                  f"gen {gen_pre_burst} -> {s1.get('generation')}")
+            check("负载中重试（故障解除后）：成功切到 dir-watch，代次 +1",
+                  switch2.status == 200 and s2.get("switched") is True
+                  and s2.get("active_mode") == "dir-watch"
+                  and s2.get("generation") == gen_pre_burst + 1,
+                  f"http={switch2.status} active_mode={s2.get('active_mode')} gen={s2.get('generation')}")
+        else:
+            check("负载中第一次切换成功（active_mode=dir-watch）",
+                  switch1.status == 200 and s1.get("switched") is True
+                  and s1.get("active_mode") == "dir-watch",
+                  f"http={switch1.status} active_mode={s1.get('active_mode')}")
+            check("负载中重试切换成功（active_mode=dir-watch）",
+                  switch2.status == 200 and s2.get("switched") is True
+                  and s2.get("active_mode") == "dir-watch",
+                  f"http={switch2.status} active_mode={s2.get('active_mode')}")
+
+        latencies = [m["publish_to_report_and_alert_ms"] for m in burst_metrics
+                     if m["publish_to_report_and_alert_ms"] is not None]
         all_queryable = len(latencies) == args.burst_count
         p50 = percentile_linear(latencies, 0.50)
         p95 = percentile_linear(latencies, 0.95)
@@ -541,6 +668,7 @@ def main(argv: list[str] | None = None) -> int:
         evidence["burst"] = {
             "count": args.burst_count,
             "interval_s": args.burst_interval,
+            "verdict": "stop",
             "all_queryable": all_queryable,
             "latency_ms": {
                 "min": round(min(latencies), 3) if latencies else None,
@@ -551,12 +679,89 @@ def main(argv: list[str] | None = None) -> int:
             },
             "metrics": burst_metrics,
         }
-        check(f"修复后 {args.burst_count} 份报告每份都能查到", all_queryable,
+        check(f"热切换负载 {args.burst_count} 份停印报告每份都能按号查到（报告+告警）", all_queryable,
               f"queryable={len(latencies)}/{args.burst_count}")
-        check("发布→可查 P95 延迟 ≤ 150 ms（线性插值）", p95 <= 150,
+        check(f"发布→报告+告警可查 P95 ≤ {args.burst_p95_ms:.0f} ms（线性插值）",
+              p95 <= args.burst_p95_ms,
               f"P95={p95:.2f}ms P95(nearest)={p95_nr:.2f}ms P50={p50:.2f}ms max={lat_max:.2f}ms")
-        check("发布→可查 P95 延迟 ≤ 150 ms（最近秩法，20 样本）", p95_nr <= 150,
-              f"P95 nearest-rank={p95_nr:.2f}ms")
+        check(f"发布→报告+告警可查 P95 ≤ {args.burst_p95_ms:.0f} ms（最近秩法）",
+              p95_nr <= args.burst_p95_ms, f"P95 nearest-rank={p95_nr:.2f}ms")
+        # Every burst report is a stop report: the alert set must match exactly.
+        st_al, al = client.request("GET", "/api/alerts?status=open")
+        open_seqs = sorted(a["report_seq"] for a in (al or {}).get("items", []))
+        burst_alert_missing = [s for s in burst_seqs if s not in open_seqs]
+        check("24 份停印报告对应告警全部按号存在（open 集合覆盖负载号段）",
+              st_al == 200 and not burst_alert_missing, f"missing={burst_alert_missing}")
+
+        # ------------------------------------------- Phase 4b: 20 次失败切换 + /proc 泄漏核对（自起栈模式）
+        if spawn_mode:
+            print(f"[phase4b] 目录不可列出，经 API 连试 {args.leak_attempts} 次切换并核对 /proc", flush=True)
+            st_p2, p2 = client.request("POST", "/api/admin/hotfix", body={
+                "strategy": "poll", "operator": "e2e-oncall", "reason": "E2E 泄漏核对起点 poll",
+            }, timeout=10)
+            gen_leak0 = (p2 or {}).get("generation")
+            check("泄漏核对预置：切回 poll", st_p2 == 200 and (p2 or {}).get("active_mode") == "poll")
+
+            os.chmod(report_dir, 0o333)
+            try:
+                fds_before = proc_inotify_fds(server_proc.pid)
+                degraded_ok = True
+                gen_seen = set()
+                for n in range(args.leak_attempts):
+                    st_x, x = client.request("POST", "/api/admin/hotfix", body={
+                        "strategy": "dir-watch", "operator": "e2e-oncall",
+                        "reason": f"E2E 泄漏核对第 {n + 1} 次尝试",
+                    }, timeout=10)
+                    if not (st_x == 200 and x.get("switched") is False and x.get("degraded") is True
+                            and x.get("active_mode") == "poll" and x.get("degraded_reason")):
+                        degraded_ok = False
+                    gen_seen.add(x.get("generation"))
+                fds_after = proc_inotify_fds(server_proc.pid)
+                new_fds = sorted(fds_after - fds_before)
+                evidence["fd_leak_check"] = {
+                    "server_pid": server_proc.pid,
+                    "attempts": args.leak_attempts,
+                    "generation_before": gen_leak0,
+                    "generations_seen": sorted(g for g in gen_seen if g is not None),
+                    "inotify_fds_before": sorted(fds_before),
+                    "inotify_fds_after": sorted(fds_after),
+                    "new_inotify_fds": new_fds,
+                }
+                check(f"{args.leak_attempts} 次失败切换全部降级保留 poll、代次不变",
+                      degraded_ok and gen_seen == {gen_leak0},
+                      f"generations={sorted(gen_seen)}")
+                check("/proc 核对：服务进程新增 inotify 描述符为 0 个",
+                      len(new_fds) == 0, f"new={new_fds} pid={server_proc.pid}")
+                # Service continuity while the directory stays unlistable.
+                r_fault = publisher.publish("stop", summary="目录不可列出期间落地的停印报告（poll 按路径收报）")
+                published_seqs.append(r_fault.seq)
+                check("目录不可列出期间 poll 仍按路径收报",
+                      wait_report(client, r_fault.seq, timeout=4) is not None
+                      and wait_alert(client, r_fault.seq, timeout=4) is not None,
+                      f"seq=#{r_fault.seq}")
+            finally:
+                os.chmod(report_dir, 0o755)
+            st_r, r2 = client.request("POST", "/api/admin/hotfix", body={
+                "strategy": "dir-watch", "operator": "e2e-oncall",
+                "reason": "E2E 故障解除后重试",
+            }, timeout=10)
+            check("故障解除后重试成功切到 dir-watch",
+                  st_r == 200 and (r2 or {}).get("switched") is True
+                  and r2.get("active_mode") == "dir-watch",
+                  f"http={st_r} active_mode={(r2 or {}).get('active_mode')}")
+            r_after = publisher.publish("stop", summary="故障解除恢复 dir-watch 后的停印报告")
+            published_seqs.append(r_after.seq)
+            got_after = wait_report(client, r_after.seq, timeout=4)
+            check("恢复 dir-watch 后新停印报告经 inotify 实时捕获",
+                  got_after is not None
+                  and str(got_after.get("source", "")).startswith("dir-inotify"),
+                  f"source={got_after and got_after.get('source')}")
+        else:
+            evidence["fd_leak_check"] = {"skipped": "base-url 模式无法读取服务进程 /proc；"
+                                                    "请用自起栈模式或 scripts/reproduce_switch_faults.py 核对"}
+            print("[phase4b] 跳过（base-url 模式无法核对服务进程 /proc）；"
+                  "本地样例 scripts/reproduce_switch_faults.py 覆盖该检查", flush=True)
+
 
         # ---------------------------------------------------------- Phase 5: final invariants
         monotonic.stop()
@@ -568,7 +773,7 @@ def main(argv: list[str] | None = None) -> int:
         st_coll, coll = client.request("GET", "/api/reports?limit=10000")
         coll_seqs = {r["seq"] for r in (coll or {}).get("items", [])}
         missing = [s for s in published_seqs if s not in coll_seqs]
-        check("本轮所有已发布报告（含热修窗口与 20 份负载）均在集合查询中",
+        check("本轮所有已发布报告（含热修窗口与 24 份停印负载）均在集合查询中",
               st_coll == 200 and not missing, f"published={len(published_seqs)} missing={missing}")
 
         st_h, health = client.request("GET", "/health")
@@ -599,8 +804,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"验收检查：{evidence['summary']['passed']}/{evidence['summary']['total']} 通过")
         if evidence.get("burst"):
             lat = evidence["burst"]["latency_ms"]
-            print(f"20 份负载延迟(ms)：P50={lat['p50_linear']} P95={lat['p95_linear']} "
-                  f"P95(nearest)={lat['p95_nearest_rank']} max={lat['max']}（阈值 150）")
+            print(f"{evidence['burst']['count']} 份停印负载延迟(ms)：P50={lat['p50_linear']} "
+                  f"P95={lat['p95_linear']} P95(nearest)={lat['p95_nearest_rank']} "
+                  f"max={lat['max']}（阈值 {args.burst_p95_ms:.0f}）")
         print(f"完整报告：{report_path}")
         print("=" * 78)
         if server_proc is not None:

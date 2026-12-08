@@ -14,5 +14,6 @@ venv/
 # Large local strace captures and e2e work directories (final metrics are kept
 # under artifacts/e2e and artifacts/strace/captured where committed manually).
 artifacts/e2e/work/
+artifacts/switch-faults/work/
 artifacts/strace/work-*/
 *.log

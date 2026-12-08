@@ -1,8 +1,9 @@
 """Runs the shipped end-to-end verification script as a real subprocess.
 
 This exercises the exact acceptance path (spawned uvicorn + real HTTP + real
-inotify + the 20x500ms burst and P95 gate) and keeps the measured artifact.
-Requires fastapi/uvicorn in the interpreter running pytest.
+inotify + the 24x200ms stop-report burst with a mid-burst hot switch and retry,
+plus the P95<=120ms gate and the /proc inotify-fd leak check) and keeps the
+measured artifact.  Requires fastapi/uvicorn in the interpreter running pytest.
 """
 import json
 import os
@@ -44,6 +45,16 @@ def test_verify_e2e_script_passes(tmp_path):
     assert report["summary"]["failed"] == 0, report["checks"]
     burst = report["burst"]
     assert burst["all_queryable"] is True
-    assert burst["count"] == 20
-    assert burst["latency_ms"]["p95_linear"] <= 150
-    assert burst["latency_ms"]["p95_nearest_rank"] <= 150
+    assert burst["count"] == 24
+    assert burst["interval_s"] == 0.2
+    assert burst["latency_ms"]["p95_linear"] <= 120
+    assert burst["latency_ms"]["p95_nearest_rank"] <= 120
+    # The mid-burst switch degraded (fault injected) and the retry succeeded.
+    s1 = report["burst_switches"]["attempt_1"]["response"]
+    s2 = report["burst_switches"]["attempt_2_retry"]["response"]
+    assert s1["switched"] is False and s1["degraded"] is True and s1["active_mode"] == "poll"
+    assert s2["switched"] is True and s2["active_mode"] == "dir-watch"
+    # 20 failed API switch attempts leaked zero inotify fds in the server process.
+    leak = report["fd_leak_check"]
+    assert leak["new_inotify_fds"] == []
+    assert leak["generations_seen"] == [leak["generation_before"]]

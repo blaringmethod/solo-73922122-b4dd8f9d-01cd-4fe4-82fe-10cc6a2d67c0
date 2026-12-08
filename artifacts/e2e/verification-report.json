@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-08T21:24:57.250037+00:00",
+  "started_at": "2026-12-08T23:52:23.808125+00:00",
   "mode": "spawn",
   "seed_seq": 1,
   "reproduction": {
@@ -15,7 +15,7 @@
         ],
         "name": "",
         "decision": "BUG: watched inode invalidated by atomic replace (DELETE_SELF/IGNORED); no re-add_watch -> subsequent reports missed",
-        "ts": "2026-12-08T21:24:58.048Z"
+        "ts": "2026-12-08T23:52:24.609Z"
       },
       {
         "wd": 1,
@@ -25,281 +25,477 @@
         ],
         "name": "",
         "decision": "BUG: watched inode invalidated by atomic replace (DELETE_SELF/IGNORED); no re-add_watch -> subsequent reports missed",
-        "ts": "2026-12-08T21:24:58.048Z"
+        "ts": "2026-12-08T23:52:24.609Z"
       }
     ]
   },
   "hotfix_1": {
-    "elapsed_ms": 25.48,
-    "soak_requests": 692,
+    "elapsed_ms": 20.74,
+    "soak_requests": 628,
     "soak_status_counts": {
-      "200": 692
+      "200": 628
     },
     "soak_errors": []
   },
   "hotfix_2_race": {
     "mid_seq": 3,
-    "soak_requests": 692,
+    "soak_requests": 624,
     "soak_status_counts": {
-      "200": 692
+      "200": 624
     },
     "soak_errors": []
   },
+  "burst_switches": {
+    "attempt_1": {
+      "http": 200,
+      "error": null,
+      "response": {
+        "ok": true,
+        "switched": false,
+        "degraded": true,
+        "requested_strategy": "dir-watch",
+        "active_mode": "poll",
+        "degraded_reason": "dir-watch setup failed: InotifyError: [Errno 13] inotify_add_watch(PosixPath('/workspace/artifacts/e2e/work'), 0x3c8): Permission denied",
+        "generation": 3,
+        "message": "切换未生效：dir-watch 暂不可用（dir-watch setup failed: InotifyError: [Errno 13] inotify_add_watch(PosixPath('/workspace/artifacts/e2e/work'), 0x3c8): Permission denied）；已保留原 poll 监视继续收报，切换代次不变 （3）。故障解除后可重试。",
+        "hotfix": {
+          "id": "HF-fb2b238bf5e3",
+          "generation": 3,
+          "applied_at": "2026-12-08T23:52:33.686Z",
+          "operator": "e2e-oncall",
+          "reason": "E2E 负载中第一次切换（注入目录不可列出故障）",
+          "strategy": "poll",
+          "requested_strategy": "dir-watch",
+          "outcome": "kept-previous",
+          "previous_mode": "poll",
+          "watermark_seq": 13,
+          "watcher_name": "poll-inode-signature (stat dev/ino/mtime/size)",
+          "fallback_used": null,
+          "note": "dir-watch setup failed: InotifyError: [Errno 13] inotify_add_watch(PosixPath('/workspace/artifacts/e2e/work'), 0x3c8): Permission denied; kept previous poll watcher; generation unchanged"
+        },
+        "watcher": {
+          "mode": "poll",
+          "name": "poll-inode-signature (stat dev/ino/mtime/size)",
+          "setup_error": null,
+          "started_at": "2026-12-08T23:52:32.246Z",
+          "stats": {
+            "events": 0,
+            "reads": 8,
+            "ingested_new": 7,
+            "duplicates": 1,
+            "errors": 0,
+            "missing_file": 0,
+            "last_error": null,
+            "last_ingested_seq": 13,
+            "last_ingested_at_ns": 1796773953485492691
+          },
+          "last_events": [
+            {
+              "decision": "polling every 25 ms; signature=(2065, 46051439, 1796773952220518429, 1389)",
+              "ts": "2026-12-08T23:52:32.246Z"
+            },
+            {
+              "decision": "signature changed (2065, 46051439, 1796773952220518429, 1389) -> (2065, 46051407, 1796773952279251035, 1405); read & ingest",
+              "ts": "2026-12-08T23:52:32.347Z"
+            },
+            {
+              "decision": "signature changed (2065, 46051407, 1796773952279251035, 1405) -> (2065, 46051439, 1796773952479475076, 1379); read & ingest",
+              "ts": "2026-12-08T23:52:32.498Z"
+            },
+            {
+              "decision": "signature changed (2065, 46051439, 1796773952479475076, 1379) -> (2065, 46051407, 1796773952679339097, 1368); read & ingest",
+              "ts": "2026-12-08T23:52:32.699Z"
+            },
+            {
+              "decision": "signature changed (2065, 46051407, 1796773952679339097, 1368) -> (2065, 46051439, 1796773952930440552, 1379); read & ingest",
+              "ts": "2026-12-08T23:52:32.955Z"
+            },
+            {
+              "decision": "signature changed (2065, 46051439, 1796773952930440552, 1379) -> (2065, 46051407, 1796773953079366758, 1401); read & ingest",
+              "ts": "2026-12-08T23:52:33.132Z"
+            },
+            {
+              "decision": "signature changed (2065, 46051407, 1796773953079366758, 1401) -> (2065, 46051439, 1796773953279291952, 1396); read & ingest",
+              "ts": "2026-12-08T23:52:33.283Z"
+            },
+            {
+              "decision": "signature changed (2065, 46051439, 1796773953279291952, 1396) -> (2065, 46051407, 1796773953479415929, 1420); read & ingest",
+              "ts": "2026-12-08T23:52:33.485Z"
+            },
+            {
+              "decision": "signature changed (2065, 46051407, 1796773953479415929, 1420) -> (2065, 46051439, 1796773953679347201, 1412); read & ingest",
+              "ts": "2026-12-08T23:52:33.686Z"
+            }
+          ],
+          "thread_alive": true
+        },
+        "supported_strategies": [
+          "dir-watch",
+          "poll"
+        ]
+      }
+    },
+    "attempt_2_retry": {
+      "http": 200,
+      "error": null,
+      "response": {
+        "ok": true,
+        "switched": true,
+        "degraded": false,
+        "requested_strategy": "dir-watch",
+        "active_mode": "dir-watch",
+        "degraded_reason": null,
+        "generation": 4,
+        "message": "已在原进程完成热切换：监视策略 poll -> dir-watch（代次 4），新监视器可继续收报；热修水位报告号 22",
+        "hotfix": {
+          "id": "HF-2f48b8d7ea7a",
+          "generation": 4,
+          "applied_at": "2026-12-08T23:52:35.285Z",
+          "operator": "e2e-oncall",
+          "reason": "E2E 负载中重试（故障已解除）",
+          "strategy": "dir-watch",
+          "requested_strategy": "dir-watch",
+          "outcome": "applied",
+          "previous_mode": "poll",
+          "watermark_seq": 22,
+          "watcher_name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
+          "fallback_used": null,
+          "note": "in-process swap: poll-inode-signature (stat dev/ino/mtime/size) -> dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)"
+        },
+        "watcher": {
+          "mode": "dir-watch",
+          "name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
+          "setup_error": null,
+          "started_at": "2026-12-08T23:52:35.284Z",
+          "stats": {
+            "events": 0,
+            "reads": 1,
+            "ingested_new": 1,
+            "duplicates": 0,
+            "errors": 0,
+            "missing_file": 0,
+            "last_error": null,
+            "last_ingested_seq": 22,
+            "last_ingested_at_ns": 1796773955285587144
+          },
+          "last_events": [
+            {
+              "decision": "inotify_add_watch(dir=/workspace/artifacts/e2e/work, wd=1, mask=0x3c8 ['IN_CLOSE_WRITE', 'IN_MOVED_FROM', 'IN_MOVED_TO', 'IN_CREATE', 'IN_DELETE']); following target name='current.json'; wait_impl=poll fd=11",
+              "ts": "2026-12-08T23:52:35.285Z"
+            }
+          ],
+          "thread_alive": true
+        },
+        "supported_strategies": [
+          "dir-watch",
+          "poll"
+        ]
+      }
+    },
+    "fault_injected": true
+  },
   "burst": {
-    "count": 20,
-    "interval_s": 0.5,
+    "count": 24,
+    "interval_s": 0.2,
+    "verdict": "stop",
     "all_queryable": true,
     "latency_ms": {
-      "min": 1.229,
-      "p50_linear": 1.4,
-      "p95_linear": 1.781,
-      "p95_nearest_rank": 1.78,
-      "max": 1.809
+      "min": 2.645,
+      "p50_linear": 7.192,
+      "p95_linear": 27.429,
+      "p95_nearest_rank": 27.736,
+      "max": 105.046
     },
     "metrics": [
       {
         "index": 1,
         "seq": 7,
-        "verdict": "pass",
-        "publish_call_ms": 3.834,
+        "verdict": "stop",
+        "publish_call_ms": 68.586,
         "query_http": 200,
         "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.229,
-        "last_query_call_ms": 1.226
+        "publish_to_report_queryable_ms": 1.382,
+        "publish_to_report_and_alert_ms": 2.645
       },
       {
         "index": 2,
         "seq": 8,
-        "verdict": "pass",
-        "publish_call_ms": 4.107,
+        "verdict": "stop",
+        "publish_call_ms": 4.848,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.344,
-        "last_query_call_ms": 1.341
+        "poll_attempts": 6,
+        "publish_to_report_queryable_ms": 17.338,
+        "publish_to_report_and_alert_ms": 18.563
       },
       {
         "index": 3,
         "seq": 9,
         "verdict": "stop",
-        "publish_call_ms": 4.712,
+        "publish_call_ms": 4.554,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.339,
-        "last_query_call_ms": 1.335
+        "poll_attempts": 6,
+        "publish_to_report_queryable_ms": 18.003,
+        "publish_to_report_and_alert_ms": 19.248
       },
       {
         "index": 4,
         "seq": 10,
-        "verdict": "pass",
-        "publish_call_ms": 4.46,
+        "verdict": "stop",
+        "publish_call_ms": 4.505,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.42,
-        "last_query_call_ms": 1.417
+        "poll_attempts": 8,
+        "publish_to_report_queryable_ms": 24.486,
+        "publish_to_report_and_alert_ms": 25.689
       },
       {
         "index": 5,
         "seq": 11,
-        "verdict": "pass",
-        "publish_call_ms": 4.208,
+        "verdict": "stop",
+        "publish_call_ms": 35.525,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.582,
-        "last_query_call_ms": 1.579
+        "poll_attempts": 7,
+        "publish_to_report_queryable_ms": 21.435,
+        "publish_to_report_and_alert_ms": 22.645
       },
       {
         "index": 6,
         "seq": 12,
-        "verdict": "pass",
-        "publish_call_ms": 4.528,
+        "verdict": "stop",
+        "publish_call_ms": 4.182,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.362,
-        "last_query_call_ms": 1.36
+        "poll_attempts": 2,
+        "publish_to_report_queryable_ms": 4.55,
+        "publish_to_report_and_alert_ms": 5.992
       },
       {
         "index": 7,
         "seq": 13,
         "verdict": "stop",
-        "publish_call_ms": 5.217,
+        "publish_call_ms": 4.628,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.463,
-        "last_query_call_ms": 1.462
+        "poll_attempts": 2,
+        "publish_to_report_queryable_ms": 4.825,
+        "publish_to_report_and_alert_ms": 7.303
       },
       {
         "index": 8,
         "seq": 14,
-        "verdict": "pass",
-        "publish_call_ms": 6.134,
+        "verdict": "stop",
+        "publish_call_ms": 4.853,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.809,
-        "last_query_call_ms": 1.808
+        "poll_attempts": 2,
+        "publish_to_report_queryable_ms": 5.884,
+        "publish_to_report_and_alert_ms": 7.082
       },
       {
         "index": 9,
         "seq": 15,
-        "verdict": "pass",
-        "publish_call_ms": 4.89,
+        "verdict": "stop",
+        "publish_call_ms": 2.709,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.78,
-        "last_query_call_ms": 1.778
+        "poll_attempts": 4,
+        "publish_to_report_queryable_ms": 11.678,
+        "publish_to_report_and_alert_ms": 12.897
       },
       {
         "index": 10,
         "seq": 16,
-        "verdict": "pass",
-        "publish_call_ms": 6.078,
+        "verdict": "stop",
+        "publish_call_ms": 63.941,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.336,
-        "last_query_call_ms": 1.334
+        "poll_attempts": 8,
+        "publish_to_report_queryable_ms": 26.161,
+        "publish_to_report_and_alert_ms": 27.736
       },
       {
         "index": 11,
         "seq": 17,
         "verdict": "stop",
-        "publish_call_ms": 5.402,
+        "publish_call_ms": 3.144,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.561,
-        "last_query_call_ms": 1.559
+        "poll_attempts": 5,
+        "publish_to_report_queryable_ms": 15.382,
+        "publish_to_report_and_alert_ms": 16.697
       },
       {
         "index": 12,
         "seq": 18,
-        "verdict": "pass",
-        "publish_call_ms": 6.509,
+        "verdict": "stop",
+        "publish_call_ms": 3.203,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.597,
-        "last_query_call_ms": 1.595
+        "poll_attempts": 5,
+        "publish_to_report_queryable_ms": 16.108,
+        "publish_to_report_and_alert_ms": 17.353
       },
       {
         "index": 13,
         "seq": 19,
-        "verdict": "pass",
-        "publish_call_ms": 4.32,
+        "verdict": "stop",
+        "publish_call_ms": 2.728,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.293,
-        "last_query_call_ms": 1.292
+        "poll_attempts": 5,
+        "publish_to_report_queryable_ms": 103.687,
+        "publish_to_report_and_alert_ms": 105.046
       },
       {
         "index": 14,
         "seq": 20,
-        "verdict": "pass",
-        "publish_call_ms": 4.402,
+        "verdict": "stop",
+        "publish_call_ms": 3.089,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.423,
-        "last_query_call_ms": 1.421
+        "poll_attempts": 2,
+        "publish_to_report_queryable_ms": 5.477,
+        "publish_to_report_and_alert_ms": 6.849
       },
       {
         "index": 15,
         "seq": 21,
         "verdict": "stop",
-        "publish_call_ms": 4.058,
+        "publish_call_ms": 54.71,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.397,
-        "last_query_call_ms": 1.395
+        "poll_attempts": 2,
+        "publish_to_report_queryable_ms": 4.857,
+        "publish_to_report_and_alert_ms": 7.466
       },
       {
         "index": 16,
         "seq": 22,
-        "verdict": "pass",
-        "publish_call_ms": 4.31,
+        "verdict": "stop",
+        "publish_call_ms": 3.443,
         "query_http": 200,
-        "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.324,
-        "last_query_call_ms": 1.323
+        "poll_attempts": 2,
+        "publish_to_report_queryable_ms": 6.442,
+        "publish_to_report_and_alert_ms": 7.639
       },
       {
         "index": 17,
         "seq": 23,
-        "verdict": "pass",
-        "publish_call_ms": 4.043,
+        "verdict": "stop",
+        "publish_call_ms": 4.669,
         "query_http": 200,
         "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.42,
-        "last_query_call_ms": 1.419
+        "publish_to_report_queryable_ms": 1.712,
+        "publish_to_report_and_alert_ms": 3.076
       },
       {
         "index": 18,
         "seq": 24,
-        "verdict": "pass",
-        "publish_call_ms": 3.91,
+        "verdict": "stop",
+        "publish_call_ms": 726.426,
         "query_http": 200,
         "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.403,
-        "last_query_call_ms": 1.401
+        "publish_to_report_queryable_ms": 1.608,
+        "publish_to_report_and_alert_ms": 3.129
       },
       {
         "index": 19,
         "seq": 25,
         "verdict": "stop",
-        "publish_call_ms": 145.499,
+        "publish_call_ms": 707.958,
         "query_http": 200,
         "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.373,
-        "last_query_call_ms": 1.37
+        "publish_to_report_queryable_ms": 1.434,
+        "publish_to_report_and_alert_ms": 2.763
       },
       {
         "index": 20,
         "seq": 26,
-        "verdict": "pass",
-        "publish_call_ms": 3.913,
+        "verdict": "stop",
+        "publish_call_ms": 373.388,
         "query_http": 200,
         "poll_attempts": 1,
-        "publish_to_queryable_ms": 1.371,
-        "last_query_call_ms": 1.37
+        "publish_to_report_queryable_ms": 1.922,
+        "publish_to_report_and_alert_ms": 3.159
+      },
+      {
+        "index": 21,
+        "seq": 27,
+        "verdict": "stop",
+        "publish_call_ms": 20.324,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_report_queryable_ms": 1.489,
+        "publish_to_report_and_alert_ms": 2.847
+      },
+      {
+        "index": 22,
+        "seq": 28,
+        "verdict": "stop",
+        "publish_call_ms": 3.769,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_report_queryable_ms": 1.655,
+        "publish_to_report_and_alert_ms": 2.901
+      },
+      {
+        "index": 23,
+        "seq": 29,
+        "verdict": "stop",
+        "publish_call_ms": 4.894,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_report_queryable_ms": 1.512,
+        "publish_to_report_and_alert_ms": 2.762
+      },
+      {
+        "index": 24,
+        "seq": 30,
+        "verdict": "stop",
+        "publish_call_ms": 3.727,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_report_queryable_ms": 1.42,
+        "publish_to_report_and_alert_ms": 3.219
       }
     ]
+  },
+  "fd_leak_check": {
+    "server_pid": 1450,
+    "attempts": 20,
+    "generation_before": 5,
+    "generations_seen": [
+      5
+    ],
+    "inotify_fds_before": [],
+    "inotify_fds_after": [],
+    "new_inotify_fds": []
   },
   "final_status": {
     "settings": {
       "report_file": "/workspace/artifacts/e2e/work/current.json",
       "watcher_mode": "legacy",
       "poll_interval_ms": 25,
-      "allow_admin_reset": true
+      "allow_admin_reset": true,
+      "inotify_wait_impl": "poll"
     },
     "store": {
-      "reports": 26,
-      "latest_seq": 26,
-      "alerts_total": 9,
-      "alerts_open": 6
+      "reports": 32,
+      "latest_seq": 32,
+      "alerts_total": 30,
+      "alerts_open": 27
     },
     "watcher": {
-      "generation": 2,
+      "generation": 6,
       "active": {
         "mode": "dir-watch",
         "name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
         "setup_error": null,
-        "started_at": "2026-12-08T21:25:02.647Z",
+        "started_at": "2026-12-08T23:52:37.666Z",
         "stats": {
-          "events": 96,
-          "reads": 28,
-          "ingested_new": 24,
-          "duplicates": 4,
+          "events": 4,
+          "reads": 2,
+          "ingested_new": 1,
+          "duplicates": 1,
           "errors": 0,
           "missing_file": 0,
           "last_error": null,
-          "last_ingested_seq": 26,
-          "last_ingested_at_ns": 1796765115192369451
+          "last_ingested_seq": 32,
+          "last_ingested_at_ns": 1796773957671751975
         },
         "last_events": [
           {
-            "wd": 1,
-            "mask": "0x80",
-            "names": [
-              "IN_MOVED_TO"
-            ],
-            "name": "current.json",
-            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
-            "ts": "2026-12-08T21:25:12.192Z"
+            "decision": "inotify_add_watch(dir=/workspace/artifacts/e2e/work, wd=1, mask=0x3c8 ['IN_CLOSE_WRITE', 'IN_MOVED_FROM', 'IN_MOVED_TO', 'IN_CREATE', 'IN_DELETE']); following target name='current.json'; wait_impl=poll fd=14",
+            "ts": "2026-12-08T23:52:37.666Z"
           },
           {
             "wd": 1,
@@ -307,9 +503,9 @@
             "names": [
               "IN_CREATE"
             ],
-            "name": ".current-ftp8hu92.tmp",
+            "name": ".current-e7eju1yb.tmp",
             "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:12.689Z"
+            "ts": "2026-12-08T23:52:37.668Z"
           },
           {
             "wd": 1,
@@ -317,9 +513,9 @@
             "names": [
               "IN_CLOSE_WRITE"
             ],
-            "name": ".current-ftp8hu92.tmp",
+            "name": ".current-e7eju1yb.tmp",
             "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:12.691Z"
+            "ts": "2026-12-08T23:52:37.670Z"
           },
           {
             "wd": 1,
@@ -327,9 +523,9 @@
             "names": [
               "IN_MOVED_FROM"
             ],
-            "name": ".current-ftp8hu92.tmp",
+            "name": ".current-e7eju1yb.tmp",
             "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:12.691Z"
+            "ts": "2026-12-08T23:52:37.670Z"
           },
           {
             "wd": 1,
@@ -339,228 +535,30 @@
             ],
             "name": "current.json",
             "decision": "target formal file event IN_MOVED_TO -> read & ingest",
-            "ts": "2026-12-08T21:25:12.691Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x100",
-            "names": [
-              "IN_CREATE"
-            ],
-            "name": ".current-ra_65zl3.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:13.189Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x8",
-            "names": [
-              "IN_CLOSE_WRITE"
-            ],
-            "name": ".current-ra_65zl3.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:13.191Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x40",
-            "names": [
-              "IN_MOVED_FROM"
-            ],
-            "name": ".current-ra_65zl3.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:13.191Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x80",
-            "names": [
-              "IN_MOVED_TO"
-            ],
-            "name": "current.json",
-            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
-            "ts": "2026-12-08T21:25:13.191Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x100",
-            "names": [
-              "IN_CREATE"
-            ],
-            "name": ".current-n0kqyjvg.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:13.689Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x8",
-            "names": [
-              "IN_CLOSE_WRITE"
-            ],
-            "name": ".current-n0kqyjvg.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:13.691Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x40",
-            "names": [
-              "IN_MOVED_FROM"
-            ],
-            "name": ".current-n0kqyjvg.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:13.691Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x80",
-            "names": [
-              "IN_MOVED_TO"
-            ],
-            "name": "current.json",
-            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
-            "ts": "2026-12-08T21:25:13.691Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x100",
-            "names": [
-              "IN_CREATE"
-            ],
-            "name": ".current-dwlp_7c_.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:14.189Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x8",
-            "names": [
-              "IN_CLOSE_WRITE"
-            ],
-            "name": ".current-dwlp_7c_.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:14.191Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x40",
-            "names": [
-              "IN_MOVED_FROM"
-            ],
-            "name": ".current-dwlp_7c_.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:14.191Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x80",
-            "names": [
-              "IN_MOVED_TO"
-            ],
-            "name": "current.json",
-            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
-            "ts": "2026-12-08T21:25:14.191Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x100",
-            "names": [
-              "IN_CREATE"
-            ],
-            "name": ".current-cg87ac6k.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:14.689Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x8",
-            "names": [
-              "IN_CLOSE_WRITE"
-            ],
-            "name": ".current-cg87ac6k.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:14.771Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x40",
-            "names": [
-              "IN_MOVED_FROM"
-            ],
-            "name": ".current-cg87ac6k.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:14.771Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x80",
-            "names": [
-              "IN_MOVED_TO"
-            ],
-            "name": "current.json",
-            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
-            "ts": "2026-12-08T21:25:14.771Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x100",
-            "names": [
-              "IN_CREATE"
-            ],
-            "name": ".current-h1wbn7sg.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:15.189Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x8",
-            "names": [
-              "IN_CLOSE_WRITE"
-            ],
-            "name": ".current-h1wbn7sg.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:15.191Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x40",
-            "names": [
-              "IN_MOVED_FROM"
-            ],
-            "name": ".current-h1wbn7sg.tmp",
-            "decision": "event for temp/other name or non-ingest mask -> ignore",
-            "ts": "2026-12-08T21:25:15.191Z"
-          },
-          {
-            "wd": 1,
-            "mask": "0x80",
-            "names": [
-              "IN_MOVED_TO"
-            ],
-            "name": "current.json",
-            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
-            "ts": "2026-12-08T21:25:15.191Z"
+            "ts": "2026-12-08T23:52:37.670Z"
           }
         ],
         "thread_alive": true
       },
       "last_hotfix": {
-        "id": "HF-73999c241ceb",
-        "generation": 2,
-        "applied_at": "2026-12-08T21:25:02.677Z",
+        "id": "HF-25e29978b384",
+        "generation": 6,
+        "applied_at": "2026-12-08T23:52:37.667Z",
         "operator": "e2e-oncall",
-        "reason": "E2E：热修切换窗口写入竞态",
+        "reason": "E2E 故障解除后重试",
         "strategy": "dir-watch",
-        "previous_mode": "dir-watch",
-        "watermark_seq": 2,
+        "requested_strategy": "dir-watch",
+        "outcome": "applied",
+        "previous_mode": "poll",
+        "watermark_seq": 31,
         "watcher_name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
         "fallback_used": null,
-        "note": "in-process swap: dir-watch-replace-safe (watch parent for MOVED_TO + reconcile) -> dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)"
+        "note": "in-process swap: poll-inode-signature (stat dev/ino/mtime/size) -> dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)"
       },
-      "hotfix_count": 2
+      "hotfix_count": 27
     }
   },
-  "finished_at": "2026-12-08T21:25:15.211412+00:00",
+  "finished_at": "2026-12-08T23:52:37.686905+00:00",
   "checks": [
     {
       "name": "基线监视器为 legacy（可复现缺陷）",
@@ -590,12 +588,12 @@
     {
       "name": "热修 API 返回 200 且策略=dir-watch、新监视器存活",
       "ok": true,
-      "detail": "http=200 elapsed=25.5ms gen=1"
+      "detail": "http=200 elapsed=20.7ms gen=1"
     },
     {
       "name": "热修期间两路查询零失败（集合 + 点查 + latest + alerts）",
       "ok": true,
-      "detail": "requests=692 status_counts={200: 692} errors=0"
+      "detail": "requests=628 status_counts={200: 628} errors=0"
     },
     {
       "name": "热修启动对账补回漏报报告 #2（现在可查）",
@@ -615,7 +613,7 @@
     {
       "name": "热修切换期间两路查询零失败",
       "ok": true,
-      "detail": "requests=692 counts={200: 692} errors=0"
+      "detail": "requests=624 counts={200: 624} errors=0"
     },
     {
       "name": "热修窗口内落地的报告未因切换丢失（发布线程无异常）",
@@ -683,39 +681,94 @@
       "detail": "open_seqs=[3]"
     },
     {
-      "name": "修复后 20 份报告每份都能查到",
+      "name": "负载前预置：已切到 poll 监视（实际收报模式=poll）",
       "ok": true,
-      "detail": "queryable=20/20"
+      "detail": "http=200 active_mode=poll"
     },
     {
-      "name": "发布→可查 P95 延迟 ≤ 150 ms（线性插值）",
+      "name": "负载中第一次切换：目录不可列出 -> 降级保留 poll 且说明原因",
       "ok": true,
-      "detail": "P95=1.78ms P95(nearest)=1.78ms P50=1.40ms max=1.81ms"
+      "detail": "http=200 active_mode=poll reason=dir-watch setup failed: InotifyError: [Errno 13] inotify_add_watch(PosixPath('/workspace/artifacts/e2e/work'), 0x3c8): Permission denied"
     },
     {
-      "name": "发布→可查 P95 延迟 ≤ 150 ms（最近秩法，20 样本）",
+      "name": "负载中第一次切换：切换代次不变（保留原可用监视）",
       "ok": true,
-      "detail": "P95 nearest-rank=1.78ms"
+      "detail": "gen 3 -> 3"
+    },
+    {
+      "name": "负载中重试（故障解除后）：成功切到 dir-watch，代次 +1",
+      "ok": true,
+      "detail": "http=200 active_mode=dir-watch gen=4"
+    },
+    {
+      "name": "热切换负载 24 份停印报告每份都能按号查到（报告+告警）",
+      "ok": true,
+      "detail": "queryable=24/24"
+    },
+    {
+      "name": "发布→报告+告警可查 P95 ≤ 120 ms（线性插值）",
+      "ok": true,
+      "detail": "P95=27.43ms P95(nearest)=27.74ms P50=7.19ms max=105.05ms"
+    },
+    {
+      "name": "发布→报告+告警可查 P95 ≤ 120 ms（最近秩法）",
+      "ok": true,
+      "detail": "P95 nearest-rank=27.74ms"
+    },
+    {
+      "name": "24 份停印报告对应告警全部按号存在（open 集合覆盖负载号段）",
+      "ok": true,
+      "detail": "missing=[]"
+    },
+    {
+      "name": "泄漏核对预置：切回 poll",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "20 次失败切换全部降级保留 poll、代次不变",
+      "ok": true,
+      "detail": "generations=[5]"
+    },
+    {
+      "name": "/proc 核对：服务进程新增 inotify 描述符为 0 个",
+      "ok": true,
+      "detail": "new=[] pid=1450"
+    },
+    {
+      "name": "目录不可列出期间 poll 仍按路径收报",
+      "ok": true,
+      "detail": "seq=#31"
+    },
+    {
+      "name": "故障解除后重试成功切到 dir-watch",
+      "ok": true,
+      "detail": "http=200 active_mode=dir-watch"
+    },
+    {
+      "name": "恢复 dir-watch 后新停印报告经 inotify 实时捕获",
+      "ok": true,
+      "detail": "source=dir-inotify:IN_MOVED_TO"
     },
     {
       "name": "全程已显示报告号单调不回退（/api/reports/latest 采样）",
       "ok": true,
-      "detail": "samples=1499 violations=[]"
+      "detail": "samples=1080 violations=[]"
     },
     {
-      "name": "本轮所有已发布报告（含热修窗口与 20 份负载）均在集合查询中",
+      "name": "本轮所有已发布报告（含热修窗口与 24 份停印负载）均在集合查询中",
       "ok": true,
-      "detail": "published=26 missing=[]"
+      "detail": "published=32 missing=[]"
     },
     {
       "name": "最终 /health 显示 latest_seq 与发布器末号一致（无回退）",
       "ok": true,
-      "detail": "health_latest=26 publisher_last=26"
+      "detail": "health_latest=32 publisher_last=32"
     }
   ],
   "summary": {
-    "total": 30,
-    "passed": 30,
+    "total": 41,
+    "passed": 41,
     "failed": 0
   }
 }

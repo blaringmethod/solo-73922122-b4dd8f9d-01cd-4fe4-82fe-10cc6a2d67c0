@@ -183,6 +183,15 @@ class HotfixRecord:
     watcher_name: str
     fallback_used: str | None = None
     note: str = ""
+    # What the operator asked for (None/"" means same as ``strategy``) and how
+    # the attempt ended:
+    #   applied        - requested strategy is now the active watcher
+    #   kept-previous  - requested watcher failed to start; the previously
+    #                    working watcher is still active, generation unchanged
+    #   fallback-poll  - requested watcher failed and no previous watcher was
+    #                    usable, so the polling watcher was activated instead
+    requested_strategy: str | None = None
+    outcome: str = "applied"
 
     @classmethod
     def new(
@@ -196,6 +205,8 @@ class HotfixRecord:
         reason: str,
         fallback_used: str | None = None,
         note: str = "",
+        requested_strategy: str | None = None,
+        outcome: str = "applied",
     ) -> "HotfixRecord":
         return cls(
             id=f"HF-{uuid.uuid4().hex[:12]}",
@@ -209,6 +220,8 @@ class HotfixRecord:
             watcher_name=watcher_name,
             fallback_used=fallback_used,
             note=note,
+            requested_strategy=requested_strategy,
+            outcome=outcome,
         )
 
     def to_api_dict(self) -> dict[str, Any]:
@@ -219,6 +232,8 @@ class HotfixRecord:
             "operator": self.operator,
             "reason": self.reason,
             "strategy": self.strategy,
+            "requested_strategy": self.requested_strategy or self.strategy,
+            "outcome": self.outcome,
             "previous_mode": self.previous_mode,
             "watermark_seq": self.watermark_seq,
             "watcher_name": self.watcher_name,

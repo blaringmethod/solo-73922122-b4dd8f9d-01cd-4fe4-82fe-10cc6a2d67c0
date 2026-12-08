@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--start-seq", type=int, default=None, help="强制起始编号（默认从现有文件编号 +1）")
     parser.add_argument("--job-prefix", default="JOB")
+    parser.add_argument("--summary", default=None, help="自定义报告摘要（默认按结论自动生成）")
     parser.add_argument("--metrics-out", default=None, help="把每次发布的计时指标写成 JSONL")
     args = parser.parse_args(argv)
 
@@ -65,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
                 if remaining > 0:
                     time.sleep(remaining)
             t0 = time.perf_counter()
-            report = publisher.publish(pattern[i % len(pattern)])
+            report = publisher.publish(pattern[i % len(pattern)], summary=args.summary)
             t1 = time.perf_counter()
             line = {
                 "index": i + 1,

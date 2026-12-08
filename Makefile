@@ -1,4 +1,4 @@
-.PHONY: install dev test repro strace verify-local verify-compose demo up down logs clean
+.PHONY: install dev test repro repro-switch strace verify-local verify-compose demo up down logs clean
 
 PYTHON ?= python3
 VENV ?= .venv
@@ -14,6 +14,9 @@ test:
 
 repro:
 	$(PYTHON) scripts/reproduce_bug.py
+
+repro-switch:
+	$(PYTHON) scripts/reproduce_switch_faults.py
 
 strace:
 	./scripts/strace_watch.sh --both
@@ -37,5 +40,5 @@ logs:
 	docker compose logs -f api
 
 clean:
-	rm -rf data artifacts/e2e/work artifacts/repro/work artifacts/strace/work-*
+	rm -rf data artifacts/e2e/work artifacts/repro/work artifacts/switch-faults/work artifacts/strace/work-*
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +

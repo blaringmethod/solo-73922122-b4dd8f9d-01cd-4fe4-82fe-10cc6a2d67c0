@@ -118,11 +118,54 @@ show "$BASE/api/reports?limit=100"
 show "$BASE/api/reports/$LAST_SEQ"
 show "$BASE/api/alerts"
 
+step "6. 热切换语义：成功响应给出实际收报模式（active_mode）"
+echo "切到 poll："
+show -X POST "$BASE/api/admin/hotfix" \
+  -H 'Content-Type: application/json' \
+  -d '{"strategy":"poll","operator":"demo-oncall","reason":"demo: 展示 active_mode/switched/degraded 字段"}'
+echo "切回 dir-watch："
+show -X POST "$BASE/api/admin/hotfix" \
+  -H 'Content-Type: application/json' \
+  -d '{"strategy":"dir-watch","operator":"demo-oncall","reason":"demo: 切回目录监视"}'
+echo "热修历史（注意 outcome/requested_strategy 字段）："
+curl -sS "$BASE/api/admin/status" | jq '.watcher.last_hotfix, .watcher.generation' || true
+
+if [ "${DEMO_INJECT_FAULT:-0}" = "1" ]; then
+  # 仅对“与 API 同用户、非 root 容器”的部署有效：root 会绕过目录权限位。
+  REPORTS_DIR="$(dirname "$REPORT_FILE")"
+  step "7. 故障注入：目录禁止列出（chmod 0333），从 poll 切 dir-watch -> 降级保留 poll、代次不变"
+  echo "先切到 poll（值班员起点）："
+  curl -sS -X POST "$BASE/api/admin/hotfix" -H 'Content-Type: application/json' \
+    -d '{"strategy":"poll","operator":"demo-oncall","reason":"demo: 故障注入前切到 poll"}' \
+    | jq '{switched, active_mode, generation}'
+  GEN_BEFORE="$(curl -sS "$BASE/health" | jq '.hotfix_generation')"
+  chmod 0333 "$REPORTS_DIR"
+  show -X POST "$BASE/api/admin/hotfix" \
+    -H 'Content-Type: application/json' \
+    -d '{"strategy":"dir-watch","operator":"demo-oncall","reason":"demo: 目录不可列出故障注入"}'
+  echo "↑ 期望：switched=false degraded=true active_mode=poll，degraded_reason 说明 EACCES，"
+  echo "   generation 保持 $GEN_BEFORE 不变（保留原 poll 监视）"
+  echo "故障期间 poll 仍按路径收报：发布 1 份停印报告..."
+  "$PYTHON_BIN" "$ROOT/scripts/publish_sequence.py" --file "$REPORT_FILE" --count 1 --verdict stop
+  FAULT_SEQ="$(json_seq "$REPORT_FILE")"
+  sleep 0.3
+  curl -sS -w '\nHTTP_STATUS=%{http_code}\n' "$BASE/api/reports/$FAULT_SEQ" || true
+  echo
+  step "8. 故障解除（chmod 0755）后重试 -> 成功切到 dir-watch"
+  chmod 0755 "$REPORTS_DIR"
+  show -X POST "$BASE/api/admin/hotfix" \
+    -H 'Content-Type: application/json' \
+    -d '{"strategy":"dir-watch","operator":"demo-oncall","reason":"demo: 故障解除后重试"}'
+  echo "完整的 20 次连试 + /proc 泄漏核对见：python3 scripts/reproduce_switch_faults.py"
+fi
+
 cat <<EOF
 
-演示完成。接下来运行验收（修复后 20 份 × 500ms，逐份可查，P95 ≤ 150ms）：
+演示完成。接下来运行验收（24 份停印 × 200ms，期间切换+重试，报告+告警逐份可查，P95 ≤ 120ms）：
   # 对已启动的 Compose 栈：
   python3 scripts/verify_e2e.py --base-url $BASE --report-file "$REPORT_FILE"
   # 或一条命令完成本地起栈+全场景：
   ./scripts/verify_e2e.sh local
+  # 热切换两种故障的本地复现样例（fd>=1024 / 目录不可列出 + 20 次连试零泄漏）：
+  python3 scripts/reproduce_switch_faults.py
 EOF

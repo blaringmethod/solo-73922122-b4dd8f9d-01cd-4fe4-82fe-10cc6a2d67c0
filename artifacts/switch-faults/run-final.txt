@@ -1,0 +1,42 @@
+==============================================================================
+热切换故障本地复现样例（Linux）
+工作目录 : /workspace/artifacts/switch-faults/work
+正式文件 : /workspace/artifacts/switch-faults/work/current.json
+==============================================================================
+[seed] 已发布 #1（放行）
+
+---- A0. 根因：fd >= 1024 时 select() 失败、poll() 正常 ----
+[PASS] 根因复现：select() 在 fd>=1024 上抛 ValueError — fd=1031 error='filedescriptor out of range in select()'
+[PASS] 修复点：同一 fd 上 poll() 等待正常
+
+---- A1. 故障 A 历史症状：接口报成功，停印报告漏报 ----
+[PASS] 历史症状：setup 成功（旧接口据此报成功）但循环随即死亡 — setup_ok=True alive=False
+[PASS] 历史症状：停印报告 #2 漏报（旧监视线程已死）
+[PASS] 历史证据：事件日志含 select() 越界导致的循环退出 — events=[{'decision': 'loop exited: ValueError: filedescriptor out of range in select()', 'ts': '2026-12-08T23:52:37.817Z'}]
+
+---- A2. 修复层 1：强制 select 等待时，切换被拒绝且保留 poll ----
+[PASS] 坏等待路径的切换被拦截：switched=False 且降级说明原因 — reason='dir-watch setup failed: ValueError: filedescriptor out of range in select()'
+[PASS] 切换失败保留原 poll 监视、代次不变 — active=poll gen=0
+[PASS] 保留的 poll 监视继续收报（#3 可查）
+
+---- A3. 修复层 2：fd>=1024 下 poll->dir-watch 真正切换成功 ----
+[PASS] fd>=1024 下切换成功：active_mode=dir-watch 且 inotify fd>=1024 — fd=1031 gen=1
+[PASS] 切换后停印报告 #4 被目录监视实时捕获 — source='dir-inotify:IN_MOVED_TO'
+[PASS] 对应停印告警已生成且为 open
+
+---- B0. 故障 B 历史症状：目录不可列出，失败切换泄漏 inotify fd ----
+[PASS] 历史症状：3 次失败切换泄漏 3 个 inotify 描述符（/proc 实测） — leaked=[3, 4, 5]
+
+---- B1. 修复：目录不可列出时连试 20 次切换 ----
+[PASS] 20 次切换全部降级：保留 poll、说明 EACCES 原因、代次不变 — gen 2 -> 2
+[PASS] /proc 核对：进程内新增 inotify 描述符为 0 个 — new=[]
+[PASS] 故障期间 poll 仍按路径收报（#5 可查）
+
+---- B2. 故障解除（chmod 0755）后重试：成功切到 dir-watch ----
+[PASS] 故障解除后重试成功：active_mode=dir-watch，代次 +1 — gen=3
+[PASS] 恢复后停印报告 #6 经目录监视捕获且告警生成 — source='dir-inotify:IN_MOVED_TO'
+
+==============================================================================
+检查：17/17 通过
+证据文件：/workspace/artifacts/switch-faults/switch-faults-result.json
+==============================================================================
