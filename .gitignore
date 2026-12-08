@@ -1,0 +1,18 @@
+# Runtime data: the single formal report file and publisher state.
+/data/
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+# Large local strace captures and e2e work directories (final metrics are kept
+# under artifacts/e2e and artifacts/strace/captured where committed manually).
+artifacts/e2e/work/
+artifacts/strace/work-*/
+*.log

@@ -1,0 +1,22 @@
+==============================================================================
+印前校验 · 替换正式文件后停印漏报 · 本地复现样例
+工作目录 : /workspace/artifacts/repro/work
+正式文件 : /workspace/artifacts/repro/work/current.json（每次发布都原子替换这同一个路径）
+==============================================================================
+[1-seed] 发布初始报告 #1（放行），已原子写入正式文件
+[2-watch] 旧版 LegacyInodeWatcher 已启动并首读入库 #1；watch 模式=legacy
+[3-replace] 发布停印报告 #2（停印）：临时文件 + os.replace 替换同一正式文件
+[4-miss] 旧监视器入库报告号=[1]；停印告警数=0；#2 未被捕获（漏报复现）
+------------------------------------------------------------------------------
+旧监视器关键事件（inotify 层面的真实决策记录）：
+  · mask=None  name=None => inotify_add_watch(path=/workspace/artifacts/repro/work/current.json, wd=1, mask=0x8c02 ['IN_MODIFY', 'IN_DELETE_SELF', 'IN_MOVE_SELF', 'IN_IGNORED']) on current inode
+  · mask=0x400 IN_DELETE_SELF name='' => BUG: watched inode invalidated by atomic replace (DELETE_SELF/IGNORED); no re-add_watch -> subsequent reports missed
+  · mask=0x8000 IN_IGNORED name='' => BUG: watched inode invalidated by atomic replace (DELETE_SELF/IGNORED); no re-add_watch -> subsequent reports missed
+------------------------------------------------------------------------------
+[5-hotfix] 已在原进程热修：generation=1 策略=dir-watch；in-process swap: legacy-inode-watch (BUG: pinned to first inode, no re-watch) -> dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)
+[6-reconcile] 新监视器启动即对账当前正式文件，补回漏报的 #2 停印报告: True
+[7-after-fix] 热修后发布的 #3（停印）被目录监视实时捕获: True
+==============================================================================
+✅ 结论：已复现“替换后停印漏报”（#2）；原进程热修后漏报补回，新报告 #3 实时可查。
+   证据文件：/workspace/artifacts/repro/work/repro-result.json
+   用 strace 查看同一监视过程：./scripts/strace_watch.sh

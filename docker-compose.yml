@@ -1,0 +1,64 @@
+# 印前校验值班 API —— Docker Compose 启动入口。
+#
+#   docker compose up -d --build api          # 启动值班 API（基线 legacy 监视器）
+#   ./scripts/demo_api.sh                     # 本机 curl 演示（含漏报复现+热修+签收）
+#   ./scripts/verify_e2e.sh compose           # 对 Compose 栈跑完整验收 + P95
+#
+# strace 观察（需要 ptrace 权限，已在 profile 服务中放开）：
+#   docker compose --profile strace run --rm strace
+# 日志挂载到宿主 ./artifacts/strace/。
+name: prepress-duty-api
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: prepress-duty-api:latest
+    container_name: prepress-api
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      REPORT_FILE: /app/data/reports/current.json
+      WATCHER_MODE: ${WATCHER_MODE:-legacy}
+      POLL_INTERVAL_MS: "${POLL_INTERVAL_MS:-25}"
+      ALLOW_ADMIN_RESET: "${ALLOW_ADMIN_RESET:-1}"
+      API_PORT: "8000"
+    volumes:
+      # Bind mount so host-side sample/publisher scripts and the container
+      # watcher share the exact same formal file (atomic rename is visible
+      # across the mount via the shared kernel).
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 2s
+      timeout: 3s
+      start_period: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # One-off strace observer: builds the same image, grants ptrace, runs the
+  # strace driver against its own work dir and writes logs to ./artifacts.
+  strace:
+    image: prepress-duty-api:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: prepress-strace
+    profiles: ["strace"]
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - seccomp=unconfined
+    environment:
+      REPORT_FILE: /tmp/strace-work/current.json
+      PYTHONUTF8: "1"
+    volumes:
+      - ./artifacts:/app/artifacts
+    command:
+      - bash
+      - scripts/strace_watch.sh
+      - --both
+      - --outdir
+      - /app/artifacts/strace

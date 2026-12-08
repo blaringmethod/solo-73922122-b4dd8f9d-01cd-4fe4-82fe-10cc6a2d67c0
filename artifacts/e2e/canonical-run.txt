@@ -1,0 +1,60 @@
+[setup] 自起 uvicorn 127.0.0.1:53039（legacy）；工作目录 /workspace/artifacts/e2e/work
+[PASS] 基线监视器为 legacy（可复现缺陷） — status=200 mode=legacy
+[PASS] 基线放行报告 #1 已被 legacy 首读入库 — result=True
+[phase1] 已发布停印报告 #2 并替换 /workspace/artifacts/e2e/work/current.json
+[PASS] 复现成功：替换后停印报告 #2 漏报（点查 HTTP 404） — appeared=False, http=404
+[PASS] 复现成功：#2 未产生停印告警（/api/alerts 404） — http=404
+[PASS] 文件监视证据：legacy 事件日志记录 inode 失效且未重新 add_watch — bug_events=2
+[PASS] 热修 API 返回 200 且策略=dir-watch、新监视器存活 — http=200 elapsed=25.5ms gen=1
+[PASS] 热修期间两路查询零失败（集合 + 点查 + latest + alerts） — requests=692 status_counts={200: 692} errors=0
+[PASS] 热修启动对账补回漏报报告 #2（现在可查） — http_body_seq=2
+[PASS] 补回的 #2 停印告警存在且为 open — alert=open
+[PASS] 第二次热修（同进程再次热修）成功 — http=200 gen=2
+[PASS] 热修切换期间两路查询零失败 — requests=692 counts={200: 692} errors=0
+[PASS] 热修窗口内落地的报告未因切换丢失（发布线程无异常） — error=None
+[PASS] 热修时落地的报告 #3 最终可查 — seq=3
+[PASS] 热修时落地的停印报告 #3 产生 open 告警
+[PASS] 签收场景三份报告均已可查
+[PASS] 凭报告号签收旧停印 #2 成功 — http=200
+[PASS] 迟到签收 #5 只确认 #5 — http=200
+[PASS] 关键语义：更新的新告警 #6 仍为 open（旧号签收不能确认新告警） — #6 status=open
+[PASS] 对放行报告号 #4 签收返回 404 且错误码正确 — http=404
+[PASS] 404 签收不影响任何其他告警（#6、#3 仍 open）
+[PASS] 对不存在的报告号 #999999 签收返回 404 — http=404
+[PASS] 重复签收幂等（idempotent=true）且仍不触碰新告警
+[PASS] 正常签收最新停印 #6 成功 — http=200
+[PASS] 签收状态机终态正确：此时仅剩热修窗口停印 #3 未签 — open_seqs=[3]
+[phase4] 开始修复后验收负载：20 份，间隔 0.5s
+[burst]  1/20 seq=#  7 放行 可查延迟=1.228539040312171 ms (polls=1)
+[burst]  2/20 seq=#  8 放行 可查延迟=1.3442491181194782 ms (polls=1)
+[burst]  3/20 seq=#  9 停印 可查延迟=1.3394169509410858 ms (polls=1)
+[burst]  4/20 seq=# 10 放行 可查延迟=1.420426880940795 ms (polls=1)
+[burst]  5/20 seq=# 11 放行 可查延迟=1.5822718851268291 ms (polls=1)
+[burst]  6/20 seq=# 12 放行 可查延迟=1.361760077998042 ms (polls=1)
+[burst]  7/20 seq=# 13 停印 可查延迟=1.4632800593972206 ms (polls=1)
+[burst]  8/20 seq=# 14 放行 可查延迟=1.80857814848423 ms (polls=1)
+[burst]  9/20 seq=# 15 放行 可查延迟=1.7795928288251162 ms (polls=1)
+[burst] 10/20 seq=# 16 放行 可查延迟=1.3364460319280624 ms (polls=1)
+[burst] 11/20 seq=# 17 停印 可查延迟=1.5612379647791386 ms (polls=1)
+[burst] 12/20 seq=# 18 放行 可查延迟=1.5969618689268827 ms (polls=1)
+[burst] 13/20 seq=# 19 放行 可查延迟=1.2928959913551807 ms (polls=1)
+[burst] 14/20 seq=# 20 放行 可查延迟=1.4233151450753212 ms (polls=1)
+[burst] 15/20 seq=# 21 停印 可查延迟=1.3971461448818445 ms (polls=1)
+[burst] 16/20 seq=# 22 放行 可查延迟=1.3244540896266699 ms (polls=1)
+[burst] 17/20 seq=# 23 放行 可查延迟=1.420401968061924 ms (polls=1)
+[burst] 18/20 seq=# 24 放行 可查延迟=1.402887050062418 ms (polls=1)
+[burst] 19/20 seq=# 25 停印 可查延迟=1.3730309437960386 ms (polls=1)
+[burst] 20/20 seq=# 26 放行 可查延迟=1.3712078798562288 ms (polls=1)
+[PASS] 修复后 20 份报告每份都能查到 — queryable=20/20
+[PASS] 发布→可查 P95 延迟 ≤ 150 ms（线性插值） — P95=1.78ms P95(nearest)=1.78ms P50=1.40ms max=1.81ms
+[PASS] 发布→可查 P95 延迟 ≤ 150 ms（最近秩法，20 样本） — P95 nearest-rank=1.78ms
+[PASS] 全程已显示报告号单调不回退（/api/reports/latest 采样） — samples=1499 violations=[]
+[PASS] 本轮所有已发布报告（含热修窗口与 20 份负载）均在集合查询中 — published=26 missing=[]
+[PASS] 最终 /health 显示 latest_seq 与发布器末号一致（无回退） — health_latest=26 publisher_last=26
+
+==============================================================================
+验收检查：30/30 通过
+20 份负载延迟(ms)：P50=1.4 P95=1.781 P95(nearest)=1.78 max=1.809（阈值 150）
+完整报告：/workspace/artifacts/e2e/verification-report.json
+==============================================================================
+[cleanup] 无法终止自起 API 子进程（PermissionError: [Errno 13] Permission denied）；端口 0 上的进程将由运行环境回收

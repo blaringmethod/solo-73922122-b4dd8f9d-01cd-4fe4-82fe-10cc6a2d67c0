@@ -1,0 +1,5 @@
+# Runtime dependencies for the prepress duty API.
+# Verified with Python 3.11 (Debian 12) and the versions below; ranges stay
+# compatible with the FastAPI/Pydantic v2 line used by prepress.api.
+fastapi>=0.110,<1.0
+uvicorn[standard]>=0.29,<1.0

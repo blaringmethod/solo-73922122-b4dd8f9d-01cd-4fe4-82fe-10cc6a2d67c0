@@ -1,0 +1,15 @@
+STAGE seed-1-pass t=1796764414.789695
+SEED seq=1 file=artifacts/strace/work-both/current.json inode=49809626
+STAGE legacy-start-add-watch t=1796764415.041574
+LEGACY_WATCH_STATUS {"mode": "legacy", "name": "legacy-inode-watch (BUG: pinned to first inode, no re-watch)", "setup_error": null, "started_at": "2026-12-08T21:13:35.041Z", "stats": {"events": 0, "reads": 1, "ingested_new": 1, "duplicates": 0, "errors": 0, "missing_file": 0, "last_error": null, "last_ingested_seq": 1, "last_ingested_at_ns": 1796764415106339622}, "last_events": [{"decision": "inotify_add_watch(path=artifacts/strace/work-both/current.json, wd=1, mask=0x8c02 ['IN_MODIFY', 'IN_DELETE_SELF', 'IN_MOVE_SELF', 'IN_IGNORED']) on current inode", "ts": "2026-12-08T21:13:35.042Z"}], "thread_alive": true}
+STAGE replace-2-stop t=1796764415.406683
+REPLACE seq=2 new_inode=49809637
+RESULT legacy-captured-2=False
+LEGACY_EVENT_LOG [{"decision": "inotify_add_watch(path=artifacts/strace/work-both/current.json, wd=1, mask=0x8c02 ['IN_MODIFY', 'IN_DELETE_SELF', 'IN_MOVE_SELF', 'IN_IGNORED']) on current inode", "ts": "2026-12-08T21:13:35.042Z"}, {"wd": 1, "mask": "0x400", "names": ["IN_DELETE_SELF"], "name": "", "decision": "BUG: watched inode invalidated by atomic replace (DELETE_SELF/IGNORED); no re-add_watch -> subsequent reports missed", "ts": "2026-12-08T21:13:35.447Z"}, {"wd": 1, "mask": "0x8000", "names": ["IN_IGNORED"], "name": "", "decision": "BUG: watched inode invalidated by atomic replace (DELETE_SELF/IGNORED); no re-add_watch -> subsequent reports missed", "ts": "2026-12-08T21:13:35.448Z"}]
+STAGE hotfix-apply-dir-watch t=1796764417.512145
+HOTFIX generation=1 strategy=dir-watch watermark=2
+RESULT reconcile-recovered-2=True
+STAGE replace-3-stop-after-fix t=1796764417.752863
+RESULT fixed-captured-3=True
+FIXED_EVENT_LOG [{"decision": "inotify_add_watch(dir=artifacts/strace/work-both, wd=1, mask=0x3c8 ['IN_CLOSE_WRITE', 'IN_MOVED_FROM', 'IN_MOVED_TO', 'IN_CREATE', 'IN_DELETE']); following target name='current.json'", "ts": "2026-12-08T21:13:37.512Z"}, {"wd": 1, "mask": "0x100", "names": ["IN_CREATE"], "name": ".current-cmdr6nn_.tmp", "decision": "event for temp/other name or non-ingest mask -> ignore", "ts": "2026-12-08T21:13:37.753Z"}, {"wd": 1, "mask": "0x8", "names": ["IN_CLOSE_WRITE"], "name": ".current-cmdr6nn_.tmp", "decision": "event for temp/other name or non-ingest mask -> ignore", "ts": "2026-12-08T21:13:37.945Z"}, {"wd": 1, "mask": "0x40", "names": ["IN_MOVED_FROM"], "name": ".current-cmdr6nn_.tmp", "decision": "event for temp/other name or non-ingest mask -> ignore", "ts": "2026-12-08T21:13:37.972Z"}, {"wd": 1, "mask": "0x80", "names": ["IN_MOVED_TO"], "name": "current.json", "decision": "target formal file event IN_MOVED_TO -> read & ingest", "ts": "2026-12-08T21:13:37.972Z"}]
+STAGE done t=1796764418.024263

@@ -1,0 +1,721 @@
+{
+  "started_at": "2026-12-08T21:24:57.250037+00:00",
+  "mode": "spawn",
+  "seed_seq": 1,
+  "reproduction": {
+    "incident_seq": 2,
+    "report_lookup_status_after_wait": 404,
+    "alert_lookup_status": 404,
+    "bug_inode_events": [
+      {
+        "wd": 1,
+        "mask": "0x400",
+        "names": [
+          "IN_DELETE_SELF"
+        ],
+        "name": "",
+        "decision": "BUG: watched inode invalidated by atomic replace (DELETE_SELF/IGNORED); no re-add_watch -> subsequent reports missed",
+        "ts": "2026-12-08T21:24:58.048Z"
+      },
+      {
+        "wd": 1,
+        "mask": "0x8000",
+        "names": [
+          "IN_IGNORED"
+        ],
+        "name": "",
+        "decision": "BUG: watched inode invalidated by atomic replace (DELETE_SELF/IGNORED); no re-add_watch -> subsequent reports missed",
+        "ts": "2026-12-08T21:24:58.048Z"
+      }
+    ]
+  },
+  "hotfix_1": {
+    "elapsed_ms": 25.48,
+    "soak_requests": 692,
+    "soak_status_counts": {
+      "200": 692
+    },
+    "soak_errors": []
+  },
+  "hotfix_2_race": {
+    "mid_seq": 3,
+    "soak_requests": 692,
+    "soak_status_counts": {
+      "200": 692
+    },
+    "soak_errors": []
+  },
+  "burst": {
+    "count": 20,
+    "interval_s": 0.5,
+    "all_queryable": true,
+    "latency_ms": {
+      "min": 1.229,
+      "p50_linear": 1.4,
+      "p95_linear": 1.781,
+      "p95_nearest_rank": 1.78,
+      "max": 1.809
+    },
+    "metrics": [
+      {
+        "index": 1,
+        "seq": 7,
+        "verdict": "pass",
+        "publish_call_ms": 3.834,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.229,
+        "last_query_call_ms": 1.226
+      },
+      {
+        "index": 2,
+        "seq": 8,
+        "verdict": "pass",
+        "publish_call_ms": 4.107,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.344,
+        "last_query_call_ms": 1.341
+      },
+      {
+        "index": 3,
+        "seq": 9,
+        "verdict": "stop",
+        "publish_call_ms": 4.712,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.339,
+        "last_query_call_ms": 1.335
+      },
+      {
+        "index": 4,
+        "seq": 10,
+        "verdict": "pass",
+        "publish_call_ms": 4.46,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.42,
+        "last_query_call_ms": 1.417
+      },
+      {
+        "index": 5,
+        "seq": 11,
+        "verdict": "pass",
+        "publish_call_ms": 4.208,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.582,
+        "last_query_call_ms": 1.579
+      },
+      {
+        "index": 6,
+        "seq": 12,
+        "verdict": "pass",
+        "publish_call_ms": 4.528,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.362,
+        "last_query_call_ms": 1.36
+      },
+      {
+        "index": 7,
+        "seq": 13,
+        "verdict": "stop",
+        "publish_call_ms": 5.217,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.463,
+        "last_query_call_ms": 1.462
+      },
+      {
+        "index": 8,
+        "seq": 14,
+        "verdict": "pass",
+        "publish_call_ms": 6.134,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.809,
+        "last_query_call_ms": 1.808
+      },
+      {
+        "index": 9,
+        "seq": 15,
+        "verdict": "pass",
+        "publish_call_ms": 4.89,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.78,
+        "last_query_call_ms": 1.778
+      },
+      {
+        "index": 10,
+        "seq": 16,
+        "verdict": "pass",
+        "publish_call_ms": 6.078,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.336,
+        "last_query_call_ms": 1.334
+      },
+      {
+        "index": 11,
+        "seq": 17,
+        "verdict": "stop",
+        "publish_call_ms": 5.402,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.561,
+        "last_query_call_ms": 1.559
+      },
+      {
+        "index": 12,
+        "seq": 18,
+        "verdict": "pass",
+        "publish_call_ms": 6.509,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.597,
+        "last_query_call_ms": 1.595
+      },
+      {
+        "index": 13,
+        "seq": 19,
+        "verdict": "pass",
+        "publish_call_ms": 4.32,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.293,
+        "last_query_call_ms": 1.292
+      },
+      {
+        "index": 14,
+        "seq": 20,
+        "verdict": "pass",
+        "publish_call_ms": 4.402,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.423,
+        "last_query_call_ms": 1.421
+      },
+      {
+        "index": 15,
+        "seq": 21,
+        "verdict": "stop",
+        "publish_call_ms": 4.058,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.397,
+        "last_query_call_ms": 1.395
+      },
+      {
+        "index": 16,
+        "seq": 22,
+        "verdict": "pass",
+        "publish_call_ms": 4.31,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.324,
+        "last_query_call_ms": 1.323
+      },
+      {
+        "index": 17,
+        "seq": 23,
+        "verdict": "pass",
+        "publish_call_ms": 4.043,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.42,
+        "last_query_call_ms": 1.419
+      },
+      {
+        "index": 18,
+        "seq": 24,
+        "verdict": "pass",
+        "publish_call_ms": 3.91,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.403,
+        "last_query_call_ms": 1.401
+      },
+      {
+        "index": 19,
+        "seq": 25,
+        "verdict": "stop",
+        "publish_call_ms": 145.499,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.373,
+        "last_query_call_ms": 1.37
+      },
+      {
+        "index": 20,
+        "seq": 26,
+        "verdict": "pass",
+        "publish_call_ms": 3.913,
+        "query_http": 200,
+        "poll_attempts": 1,
+        "publish_to_queryable_ms": 1.371,
+        "last_query_call_ms": 1.37
+      }
+    ]
+  },
+  "final_status": {
+    "settings": {
+      "report_file": "/workspace/artifacts/e2e/work/current.json",
+      "watcher_mode": "legacy",
+      "poll_interval_ms": 25,
+      "allow_admin_reset": true
+    },
+    "store": {
+      "reports": 26,
+      "latest_seq": 26,
+      "alerts_total": 9,
+      "alerts_open": 6
+    },
+    "watcher": {
+      "generation": 2,
+      "active": {
+        "mode": "dir-watch",
+        "name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
+        "setup_error": null,
+        "started_at": "2026-12-08T21:25:02.647Z",
+        "stats": {
+          "events": 96,
+          "reads": 28,
+          "ingested_new": 24,
+          "duplicates": 4,
+          "errors": 0,
+          "missing_file": 0,
+          "last_error": null,
+          "last_ingested_seq": 26,
+          "last_ingested_at_ns": 1796765115192369451
+        },
+        "last_events": [
+          {
+            "wd": 1,
+            "mask": "0x80",
+            "names": [
+              "IN_MOVED_TO"
+            ],
+            "name": "current.json",
+            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
+            "ts": "2026-12-08T21:25:12.192Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x100",
+            "names": [
+              "IN_CREATE"
+            ],
+            "name": ".current-ftp8hu92.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:12.689Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x8",
+            "names": [
+              "IN_CLOSE_WRITE"
+            ],
+            "name": ".current-ftp8hu92.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:12.691Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x40",
+            "names": [
+              "IN_MOVED_FROM"
+            ],
+            "name": ".current-ftp8hu92.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:12.691Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x80",
+            "names": [
+              "IN_MOVED_TO"
+            ],
+            "name": "current.json",
+            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
+            "ts": "2026-12-08T21:25:12.691Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x100",
+            "names": [
+              "IN_CREATE"
+            ],
+            "name": ".current-ra_65zl3.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:13.189Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x8",
+            "names": [
+              "IN_CLOSE_WRITE"
+            ],
+            "name": ".current-ra_65zl3.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:13.191Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x40",
+            "names": [
+              "IN_MOVED_FROM"
+            ],
+            "name": ".current-ra_65zl3.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:13.191Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x80",
+            "names": [
+              "IN_MOVED_TO"
+            ],
+            "name": "current.json",
+            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
+            "ts": "2026-12-08T21:25:13.191Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x100",
+            "names": [
+              "IN_CREATE"
+            ],
+            "name": ".current-n0kqyjvg.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:13.689Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x8",
+            "names": [
+              "IN_CLOSE_WRITE"
+            ],
+            "name": ".current-n0kqyjvg.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:13.691Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x40",
+            "names": [
+              "IN_MOVED_FROM"
+            ],
+            "name": ".current-n0kqyjvg.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:13.691Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x80",
+            "names": [
+              "IN_MOVED_TO"
+            ],
+            "name": "current.json",
+            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
+            "ts": "2026-12-08T21:25:13.691Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x100",
+            "names": [
+              "IN_CREATE"
+            ],
+            "name": ".current-dwlp_7c_.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:14.189Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x8",
+            "names": [
+              "IN_CLOSE_WRITE"
+            ],
+            "name": ".current-dwlp_7c_.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:14.191Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x40",
+            "names": [
+              "IN_MOVED_FROM"
+            ],
+            "name": ".current-dwlp_7c_.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:14.191Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x80",
+            "names": [
+              "IN_MOVED_TO"
+            ],
+            "name": "current.json",
+            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
+            "ts": "2026-12-08T21:25:14.191Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x100",
+            "names": [
+              "IN_CREATE"
+            ],
+            "name": ".current-cg87ac6k.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:14.689Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x8",
+            "names": [
+              "IN_CLOSE_WRITE"
+            ],
+            "name": ".current-cg87ac6k.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:14.771Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x40",
+            "names": [
+              "IN_MOVED_FROM"
+            ],
+            "name": ".current-cg87ac6k.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:14.771Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x80",
+            "names": [
+              "IN_MOVED_TO"
+            ],
+            "name": "current.json",
+            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
+            "ts": "2026-12-08T21:25:14.771Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x100",
+            "names": [
+              "IN_CREATE"
+            ],
+            "name": ".current-h1wbn7sg.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:15.189Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x8",
+            "names": [
+              "IN_CLOSE_WRITE"
+            ],
+            "name": ".current-h1wbn7sg.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:15.191Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x40",
+            "names": [
+              "IN_MOVED_FROM"
+            ],
+            "name": ".current-h1wbn7sg.tmp",
+            "decision": "event for temp/other name or non-ingest mask -> ignore",
+            "ts": "2026-12-08T21:25:15.191Z"
+          },
+          {
+            "wd": 1,
+            "mask": "0x80",
+            "names": [
+              "IN_MOVED_TO"
+            ],
+            "name": "current.json",
+            "decision": "target formal file event IN_MOVED_TO -> read & ingest",
+            "ts": "2026-12-08T21:25:15.191Z"
+          }
+        ],
+        "thread_alive": true
+      },
+      "last_hotfix": {
+        "id": "HF-73999c241ceb",
+        "generation": 2,
+        "applied_at": "2026-12-08T21:25:02.677Z",
+        "operator": "e2e-oncall",
+        "reason": "E2E：热修切换窗口写入竞态",
+        "strategy": "dir-watch",
+        "previous_mode": "dir-watch",
+        "watermark_seq": 2,
+        "watcher_name": "dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)",
+        "fallback_used": null,
+        "note": "in-process swap: dir-watch-replace-safe (watch parent for MOVED_TO + reconcile) -> dir-watch-replace-safe (watch parent for MOVED_TO + reconcile)"
+      },
+      "hotfix_count": 2
+    }
+  },
+  "finished_at": "2026-12-08T21:25:15.211412+00:00",
+  "checks": [
+    {
+      "name": "基线监视器为 legacy（可复现缺陷）",
+      "ok": true,
+      "detail": "status=200 mode=legacy"
+    },
+    {
+      "name": "基线放行报告 #1 已被 legacy 首读入库",
+      "ok": true,
+      "detail": "result=True"
+    },
+    {
+      "name": "复现成功：替换后停印报告 #2 漏报（点查 HTTP 404）",
+      "ok": true,
+      "detail": "appeared=False, http=404"
+    },
+    {
+      "name": "复现成功：#2 未产生停印告警（/api/alerts 404）",
+      "ok": true,
+      "detail": "http=404"
+    },
+    {
+      "name": "文件监视证据：legacy 事件日志记录 inode 失效且未重新 add_watch",
+      "ok": true,
+      "detail": "bug_events=2"
+    },
+    {
+      "name": "热修 API 返回 200 且策略=dir-watch、新监视器存活",
+      "ok": true,
+      "detail": "http=200 elapsed=25.5ms gen=1"
+    },
+    {
+      "name": "热修期间两路查询零失败（集合 + 点查 + latest + alerts）",
+      "ok": true,
+      "detail": "requests=692 status_counts={200: 692} errors=0"
+    },
+    {
+      "name": "热修启动对账补回漏报报告 #2（现在可查）",
+      "ok": true,
+      "detail": "http_body_seq=2"
+    },
+    {
+      "name": "补回的 #2 停印告警存在且为 open",
+      "ok": true,
+      "detail": "alert=open"
+    },
+    {
+      "name": "第二次热修（同进程再次热修）成功",
+      "ok": true,
+      "detail": "http=200 gen=2"
+    },
+    {
+      "name": "热修切换期间两路查询零失败",
+      "ok": true,
+      "detail": "requests=692 counts={200: 692} errors=0"
+    },
+    {
+      "name": "热修窗口内落地的报告未因切换丢失（发布线程无异常）",
+      "ok": true,
+      "detail": "error=None"
+    },
+    {
+      "name": "热修时落地的报告 #3 最终可查",
+      "ok": true,
+      "detail": "seq=3"
+    },
+    {
+      "name": "热修时落地的停印报告 #3 产生 open 告警",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "签收场景三份报告均已可查",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "凭报告号签收旧停印 #2 成功",
+      "ok": true,
+      "detail": "http=200"
+    },
+    {
+      "name": "迟到签收 #5 只确认 #5",
+      "ok": true,
+      "detail": "http=200"
+    },
+    {
+      "name": "关键语义：更新的新告警 #6 仍为 open（旧号签收不能确认新告警）",
+      "ok": true,
+      "detail": "#6 status=open"
+    },
+    {
+      "name": "对放行报告号 #4 签收返回 404 且错误码正确",
+      "ok": true,
+      "detail": "http=404"
+    },
+    {
+      "name": "404 签收不影响任何其他告警（#6、#3 仍 open）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "对不存在的报告号 #999999 签收返回 404",
+      "ok": true,
+      "detail": "http=404"
+    },
+    {
+      "name": "重复签收幂等（idempotent=true）且仍不触碰新告警",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "正常签收最新停印 #6 成功",
+      "ok": true,
+      "detail": "http=200"
+    },
+    {
+      "name": "签收状态机终态正确：此时仅剩热修窗口停印 #3 未签",
+      "ok": true,
+      "detail": "open_seqs=[3]"
+    },
+    {
+      "name": "修复后 20 份报告每份都能查到",
+      "ok": true,
+      "detail": "queryable=20/20"
+    },
+    {
+      "name": "发布→可查 P95 延迟 ≤ 150 ms（线性插值）",
+      "ok": true,
+      "detail": "P95=1.78ms P95(nearest)=1.78ms P50=1.40ms max=1.81ms"
+    },
+    {
+      "name": "发布→可查 P95 延迟 ≤ 150 ms（最近秩法，20 样本）",
+      "ok": true,
+      "detail": "P95 nearest-rank=1.78ms"
+    },
+    {
+      "name": "全程已显示报告号单调不回退（/api/reports/latest 采样）",
+      "ok": true,
+      "detail": "samples=1499 violations=[]"
+    },
+    {
+      "name": "本轮所有已发布报告（含热修窗口与 20 份负载）均在集合查询中",
+      "ok": true,
+      "detail": "published=26 missing=[]"
+    },
+    {
+      "name": "最终 /health 显示 latest_seq 与发布器末号一致（无回退）",
+      "ok": true,
+      "detail": "health_latest=26 publisher_last=26"
+    }
+  ],
+  "summary": {
+    "total": 30,
+    "passed": 30,
+    "failed": 0
+  }
+}

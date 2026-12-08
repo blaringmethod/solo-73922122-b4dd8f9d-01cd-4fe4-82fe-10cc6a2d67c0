@@ -1,0 +1,59 @@
+{
+  "schema": "prepress-report/v1",
+  "seq": 3,
+  "job_id": "JOB-20261208-0003",
+  "issued_at": "2026-12-08T21:25:58.684Z",
+  "verdict": "stop",
+  "conclusion": "停印",
+  "summary": "热修后报告：另有一项色差超标，停印。",
+  "checks": [
+    {
+      "code": "FONTS",
+      "name": "字体转曲",
+      "ok": false,
+      "detail": "3 处标题字体未转曲且未嵌入"
+    },
+    {
+      "code": "TRAPPING",
+      "name": "陷印处理",
+      "ok": false,
+      "detail": "黑底反白文字未做陷印，存在套印露白"
+    },
+    {
+      "code": "BARCODE",
+      "name": "条码校验",
+      "ok": true,
+      "detail": "其余条码可识读"
+    },
+    {
+      "code": "BLEED",
+      "name": "出血设置",
+      "ok": true,
+      "detail": "四边出血 3.0 mm，符合工单要求"
+    },
+    {
+      "code": "COLOR",
+      "name": "色彩模式",
+      "ok": true,
+      "detail": "其余对象已转 CMYK，ICC 配置一致"
+    },
+    {
+      "code": "INK",
+      "name": "油墨总量",
+      "ok": true,
+      "detail": "其余色块 TAC 合格"
+    },
+    {
+      "code": "PAGEBOX",
+      "name": "页面尺寸",
+      "ok": true,
+      "detail": "其余页面裁切框一致"
+    },
+    {
+      "code": "RESOLUTION",
+      "name": "图像分辨率",
+      "ok": true,
+      "detail": "其余位图 ≥ 300 dpi（实测 333 dpi）"
+    }
+  ]
+}
